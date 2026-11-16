@@ -71,7 +71,12 @@ export type DeviceKind =
   | 'TRREC'   // 變壓器 220V/24V ＋ 橋式整流器（一次側引接至 TB6、直流輸出引接至 TB5）
   | 'CNT'     // 計數器（AC 220V、外部復歸、控制接點 1c；8 條引線引接至 8P 小 TB）
   | 'LS'      // 限制開關 1a1b（柱塞型；c a b 引接至 3P 小 TB，通電測試按住＝壓下）
-  | 'TB4W';   // 4P 主電路端子台，上排 U V W 可由考生接線（直流煞車接到電動機）
+  | 'TB4W'    // 4P 主電路端子台，上排 U V W 可由考生接線（直流煞車接到電動機）
+  // 第六題起新增
+  | 'TRI'     // 通電延遲限時電驛：限時接點 1c（8-5／8-6）＋瞬時接點 1a（1-3）
+  | 'RY3'     // 輔助電驛 3c（11 腳底座）
+  | 'PH'      // 光電開關（透過型，接點 1c；電源、接點、接地都引接至 TB5）
+  | 'NFB2';   // 無熔線開關 2P（單相）
 
 export interface DeviceDef {
   kind: DeviceKind;
@@ -200,6 +205,22 @@ export interface PressScene {
   thry: string;             // 積熱電驛
 }
 
+/**
+ * 自動門場景（第六題）：門由 MCF 開、MCR 關；開到底壓到 LS1、關到底壓到 LS2；外側 PH1、內側 PH2 偵測有人。
+ * 模擬器依接觸器吸合推算門的位置，並（門自動帶動時）讓限制開關跟著門動作。
+ */
+export interface DoorScene {
+  kind: 'door';
+  open: string;             // 開門用接觸器（MCF）
+  close: string;            // 關門用接觸器（MCR）
+  lsOpen: string;           // 全開限制開關（LS1）
+  lsClose: string;          // 全關限制開關（LS2）
+  ph: string[];             // 光電開關：[外側 PH1, 內側 PH2]
+  lamps?: string[];         // [歡迎光臨 Y1, 謝謝光臨 Y2]
+  thry: string;
+  ems?: string;
+}
+
 export interface QuestionDef {
   id: string;
   /** 存檔版本（預設 2）：題目的端子／引接改到舊存檔對不上時加 1，舊的接線進度就不再載入 */
@@ -217,7 +238,7 @@ export interface QuestionDef {
   /** 單線圖（重繪，符號腳位綁實體端子；見 model/schematic.ts） */
   schematic?: SchDiagram;
   /** 場景動畫：電動機（預設；器具 id 省略則依 MCF／MCR／MCS／MCD、TR｜TR1、THRY、EMS 猜）或抽水泵（第三題） */
-  scene?: MotorScene | PumpScene | SumpScene | PressScene;
+  scene?: MotorScene | PumpScene | SumpScene | PressScene | DoorScene;
   /**
    * 參考接線裡屬於「考生要配的主線路」的步驟編號（第五題：變壓器電源側＋直流煞車）。
    * 有設定的題目可以切換成「主線路已接好」：這幾步的線先幫你接上並鎖住，只練控制電路。

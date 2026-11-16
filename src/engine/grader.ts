@@ -116,7 +116,10 @@ function termClass(q: QuestionDef, tid: string): string | null {
   if (inst.kind === 'TB4W' && (t === 'U' || t === 'W')) return `${d}:brake`;       // 直流煞車兩條線接 U、W 哪一邊都可以
   if (inst.kind === 'PB') return `${d}:${td.role}`;
   if (inst.kind === 'PL' || inst.kind === 'BZ') return `${d}:load`;
-  if ((inst.kind === 'TR' || inst.kind === 'TRF' || inst.kind === 'RY' || inst.kind === 'MR') && (t === '2' || t === '7')) return `${d}:pwr`;
+  if ((inst.kind === 'TR' || inst.kind === 'TRF' || inst.kind === 'RY' || inst.kind === 'MR' || inst.kind === 'TRI') && (t === '2' || t === '7')) return `${d}:pwr`;
+  if (inst.kind === 'TRI' && (t === '1' || t === '3')) return `${d}:inst`;        // 瞬時 a 兩端可對調
+  if (inst.kind === 'RY3' && (t === '2' || t === '10')) return `${d}:pwr`;
+  if (inst.kind === 'PH' && (t === 'V1' || t === 'V2')) return `${d}:pwr`;
   if ((inst.kind === 'LC' || inst.kind === 'LC2') && (t === 'S0' || t === 'S2')) return `${d}:pwr`;
   if (inst.kind === 'FS' || inst.kind === 'COS' || inst.kind === 'BS') return `${d}:${td.role}`;
   if (inst.kind === 'KR' && (t === '2' || t === '10')) return `${d}:SC`;

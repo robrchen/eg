@@ -84,7 +84,9 @@ export function symbolSvg(s: SchSym, color?: string): string {
       return lead() + plates + (s.kind === 'sw-nc' ? slash : '') + `<circle cx="${17 * k}" cy="0" r="3.6" class="coil"/><path d="M${17 * k},-3.6 V-9 M${13 * k},0 H${10 * k}" class="sw"/>` + side();
     }
     // 限制開關 a 接點：接點旁畫柱塞（小方塊＋推桿）
-    case 'ls-no': return lead() + plates + `<rect x="${s.left ? 11 : -19}" y="-4" width="8" height="8" class="coil"/><path d="M${s.left ? 11 : -11},0 H${s.left ? 8 : -8}" class="sw"/>` + side();
+    case 'ls-no': case 'ls-nc': return lead() + plates + (s.kind === 'ls-nc' ? slash : '') + `<rect x="${s.left ? 11 : -19}" y="-4" width="8" height="8" class="coil"/><path d="M${s.left ? 11 : -11},0 H${s.left ? 8 : -8}" class="sw"/>` + side();
+    // 光電開關 a 接點：接點外面套一個圓框
+    case 'ph-no': return lead() + plates + `<circle r="17" class="sw"/>` + `<text x="21" y="3" class="sl">${name}</text>${s.note ? `<text x="21" y="14" class="sn">${s.note}</text>` : ''}`;
     // 浮球開關 a 接點：接點旁畫浮球
     case 'fs': return lead() + plates + `<circle cx="-13" cy="0" r="4" class="coil"/><path d="M-13,-4 V-12 M-10,-3 L-4,-5" class="sw"/>` + side();
     // 液面控制器輸出接點：接點旁加「水位」記號（三橫線）

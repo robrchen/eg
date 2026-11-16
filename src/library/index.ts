@@ -5,17 +5,17 @@
  */
 import type { DeviceDef, DeviceInstance, DeviceKind, PanelId, TerminalDef } from '../model/types';
 import { MC, MCP } from './mc';
-import { TR_YD, TR_OFF } from './timer';
-import { KR } from './keepRelay';
+import { TR_YD, TR_OFF, TR_INST } from './timer';
+import { KR, RY3 } from './keepRelay';
 import { THRY, THRY2 } from './thry';
 import { PB, PL, BZ, COS } from './operator';
-import { DF, NFB, TRREC } from './power';
-import { CNT, LS } from './press';
+import { DF, NFB, NFB2, TRREC } from './power';
+import { CNT, LS, PH } from './press';
 import { TB1, TB2, TB16, TBM4, TBM3, GBAR, EBAR, TB8, TB4M, TB12, TB4W } from './terminalBlocks';
 import { RY, MR } from './relay8';
 import { LC, ELEC, FS, LC2, BS } from './levelCtrl';
 
-export const LIBRARY: Record<DeviceKind, DeviceDef> = { MC, TR: TR_YD, TRF: TR_OFF, KR, THRY, PB, PL, BZ, DF, NFB, TB1, TB2, TB16, TBM4, TBM3, GBAR, EBAR, RY, MR, LC, ELEC, FS, COS, THRY2, TB8, TB4M, LC2, BS, TB12, MCP, TRREC, CNT, LS, TB4W };
+export const LIBRARY: Record<DeviceKind, DeviceDef> = { MC, TR: TR_YD, TRF: TR_OFF, KR, THRY, PB, PL, BZ, DF, NFB, TB1, TB2, TB16, TBM4, TBM3, GBAR, EBAR, RY, MR, LC, ELEC, FS, COS, THRY2, TB8, TB4M, LC2, BS, TB12, MCP, TRREC, CNT, LS, TB4W, TRI: TR_INST, RY3, PH, NFB2 };
 
 /** 相容舊名稱 */
 export const DEVICE_DEFS = LIBRARY;
@@ -29,6 +29,7 @@ export const KIND_NAME: Record<DeviceKind, string> = {
   COS: '切換開關 二段式 1a1b', THRY2: '積熱電驛 1c（電磁開關附、二加熱子）', TB8: '引接端子台 8P（無編號）', TB4M: '端子台 4P（主電路）',
   LC2: '液面控制器 61F-G2（雙用型）', BS: '水銀浮球開關 1a（污水池）', TB12: '引接端子台 12P（無編號）',
   MCP: '電磁接觸器 2a2b（主接點由考生配線）', TRREC: '變壓器＋橋式整流器', CNT: '計數器（外部復歸、1c）', LS: '限制開關 1a1b（柱塞型）', TB4W: '端子台 4P（主電路，可接直流煞車）',
+  TRI: '通電延遲限時電驛 1c＋瞬時 1a（8-pin 底座）', RY3: '輔助電驛 3c（11-pin 底座）', PH: '光電開關（透過型，1c）', NFB2: '無熔線開關 2P',
 };
 
 /** 材料表規格（第二站各題相同的預設；MC 容量、EMS 等在題目檔用 spec 覆寫） */
@@ -43,6 +44,8 @@ export const KIND_SPEC: Partial<Record<DeviceKind, string>> = {
   LC2: 'AC 220V, 雙用型, 附電極棒', BS: '600V, 1a, 仰角式（污排水專用）', TB12: '12P, 600V, 20A',
   MCP: 'AC 220V, coil 220V, 3P, 輔助接點 2a2b', TRREC: '變壓器 AC 220V/24V 300VA；橋式整流器 10A 100V', CNT: 'AC 220V, 30CPS, 外部復歸, 控制接點 1c',
   LS: '1a1b, 10A, 250V, 柱塞型', TB4W: '4P, 600V, 20A',
+  TRI: 'AC 220V, 0–10 sec, 限時接點 1c, 瞬時接點 1a, ON Delay, 附底座', RY3: 'AC 220V, 5A, 3c, 附底座',
+  PH: '紅外線式, AC 220V, 接點 1c, 透過型, 含投光器及受光器', NFB2: '2P, 220V, 50AF, 15AT, IC 5kA',
 };
 /**
  * 接地端子（G、E、61F-G 的 E3、電極棒 E3）：只能與接地端子相接，導線自動畫成綠色接地線。
@@ -131,6 +134,10 @@ export const KIND_NOTE: Partial<Record<DeviceKind, string>> = {
   CNT: '計數器：AC 電源；+12V 經限制開關接到 COUNT IN 計數，經限時電驛接點接到 RESET IN 復歸；計到設定值輸出接點 c-a 閉合。8 條引線已引接至 8P 小 TB，順序以崗位參考圖為準。',
   LS: '柱塞型限制開關：c 共用、a 壓下時閉、b 壓下時開，引接至 3P 小 TB。通電測試按住＝壓下。',
   TB4W: '電動機端子台：U V W 引出到電動機，上排可接直流煞車的兩條線（接 U、W）；G 為電動機外殼接地（已配妥）。',
+  TRI: '8 腳底座（上排 6 5 4 3、下排 7 8 1 2）：2-7 電源；8 共用、8-5 限時 b、8-6 限時 a；1-3 瞬時 a（一得電就閉合）。瞬時接點腳位為常見排列的假設。',
+  RY3: '11 腳底座（上排 2 1 10 11、左 3 4、右 9、下排 5 6 7 8）：線圈 2-10；1 共用／3 a／4 b、6 共用／7 a／5 b、11 共用／9 a／8 b。腳位為 MK3P 常見排列的假設。',
+  PH: '透過型光電開關：有電且光被遮住時 c-a 閉合。電源（兩組已並聯）、接點 c a b、配線板接地都引接到 TB5，請在 TB5 接線。通電測試點一下切換有人／沒人。',
+  NFB2: '單相用 2P 無熔線開關：控制電源取自負載側 R、S。',
 };
 
 /** 電工法規三相色：R 紅、S 白、T 黑 */

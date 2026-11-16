@@ -39,3 +39,23 @@ export const LS: DeviceDef = {
   ],
   card: { w: 80, h: 44, pos: { c: [16, 22], a: [40, 22], b: [64, 22] } },
 };
+
+/**
+ * 光電開關 PH（紅外線透過型，AC 220V，接點 1c；投光器＋受光器固定在箱外的配線板上）：
+ * V1-V2 電源；有電而且光被遮住（有人經過）時動作：c-a 閉合、c-b 打開。G 為配線板接地。
+ * 兩組的電源已並聯，連同接點、接地全部引接到控制箱 TB5。通電測試點一下切換「有人遮住／沒人」。
+ */
+export const PH: DeviceDef = {
+  kind: 'PH', w: 64, h: 54,
+  terminals: [
+    F('c', 'common', 10, 6, '接點 共用'), F('a', 'a', 20, 6, '遮光時閉'), F('b', 'b', 30, 6, '遮光時開'),
+    { ...F('V1', 'power', 40, 6, '電源 220V'), short: '220V' }, { ...F('V2', 'power', 49, 6, '電源 0V'), short: '0V' },
+    F('G', 'ground', 58, 6, '配線板接地'),
+  ],
+  elements: [
+    { kind: 'coil', t: ['V1', 'V2'] },
+    { kind: 'contact', t: ['c', 'a'], type: 'a', driver: 'coil', name: 'c-a' },
+    { kind: 'contact', t: ['c', 'b'], type: 'b', driver: 'coil', name: 'c-b' },
+  ],
+  card: { w: 110, h: 44, pos: { c: [12, 22], a: [30, 22], b: [48, 22], V1: [68, 22], V2: [84, 22], G: [100, 22] } },
+};

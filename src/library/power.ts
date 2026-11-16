@@ -37,3 +37,14 @@ export const TRREC: DeviceDef = {
   elements: [{ kind: 'coil', t: ['P1', 'P2'] }],
   card: { w: 80, h: 60, pos: { P1: [24, 14], P2: [56, 14], 'DC-': [24, 46], 'DC+': [56, 46] } },
 };
+
+/** 無熔線開關 2P（單相 220V，第六題）：兩極並排，端子 id 同 3P 的 A、B（圖面標 R、S） */
+export const NFB2: DeviceDef = {
+  kind: 'NFB2', w: 68, h: 76,
+  terminals: [
+    { ...M('電源A', 22, 9, '電源側'), label: 'R', phase: 'R' }, { ...M('電源B', 46, 9, '電源側'), label: 'S', phase: 'S' },
+    { ...T('A', 'source', 22, 67, '負載側', 'R'), phase: 'R' }, { ...T('B', 'source', 46, 67, '負載側', 'S'), phase: 'S' },
+  ],
+  elements: [],
+  card: { w: 80, h: 60, pos: { '電源A': [24, 10], '電源B': [56, 10], A: [24, 48], B: [56, 48] } },
+};

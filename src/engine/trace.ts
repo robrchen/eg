@@ -147,6 +147,7 @@ export function groupStages(events: SimEvent[], q: QuestionDef, roles: Roles, wi
         : action.action === 'level' ? `${q.scene?.kind === 'sump' ? '污水池' : '水塔'}水位${action.on ? '上升' : '下降'}到 ${action.reason ?? ''}${ph ? `：${ph}` : ''}`
         : action.action === 'switch' ? (inst?.kind === 'COS' ? `${n} 切到${action.on ? '自動 A' : '手動 M'}`
           : inst?.kind === 'BS' ? `${n} 浮球${action.on ? '抬起（仰角向上）' : '放下（仰角向下）'}`
+          : inst?.kind === 'PH' ? `${n} ${action.on ? '光被遮住（有人經過）' : '恢復受光（人離開）'}`
           : `${n} 浮球${action.on ? '浮起（給水源有水）' : '落下（給水源無水）'}`) + (ph ? `：${ph}` : '')
         : action.action === 'press' && inst?.kind === 'LS' ? `${n} 被壓下（沖壓一次）${ph ? `：${ph}` : ''}`
         : action.action === 'press' ? (inst?.latch && !action.on ? `解除 ${n}（再按一下）` : `按下 ${n}${inst?.latch ? '（自鎖）' : ''}`) + (ph ? `：${ph}` : '')
@@ -184,7 +185,7 @@ function describe(d: DeviceInstance, cs: ContactEv[], ps: PowerEv[], ds: DeviceE
       if (coil?.on) return line(`${n} 線圈得電 → 動作${tail}`, 'on');
       if (coil) return line(`${n} 線圈失電 → 復歸${tail}`, 'off');
       break;
-    case 'TR': {
+    case 'TR': case 'TRI': {
       const parts: string[] = [];
       if (has('timer-start')) parts.push(`得電，開始計時 ${sec(has('timer-start')!.ms)} 秒`);
       if (has('timer-done')) parts.push(`計時 ${sec(has('timer-done')!.ms)} 秒到${tail}`);
@@ -216,7 +217,7 @@ function describe(d: DeviceInstance, cs: ContactEv[], ps: PowerEv[], ds: DeviceE
       if (p) return line(`${n} ${p.on ? '響' : '停'}`, p.on ? 'on' : 'off');
       break;
     }
-    case 'RY':
+    case 'RY': case 'RY3':
       if (coil?.on) return line(`${n} 線圈得電 → 動作${tail}`, 'on');
       if (coil) return line(`${n} 線圈失電 → 復歸${tail}`, 'off');
       break;
@@ -229,6 +230,15 @@ function describe(d: DeviceInstance, cs: ContactEv[], ps: PowerEv[], ds: DeviceE
       if (has('level-off')) return line(`${n} 水位降到 E2 以下 → 復歸${tail}`, 'off');
       if (coil?.on) return line(`${n} 電源得電（等待水位）`, 'on');
       if (coil) return line(`${n} 電源失電${tail}`, 'off');
+      break;
+    case 'PH':
+      if (has('actuate')) return line(`${n} 偵測到有人 → 動作${tail}`, 'on');
+      if (has('release')) return line(`${n} 沒有人了 → 復歸${tail}`, 'off');
+      if (coil?.on) return line(`${n} 電源得電`, 'on');
+      if (coil) return line(`${n} 電源失電${tail}`, 'off');
+      break;
+    case 'LS':
+      if (cs.length) return line(`${n} ${cs.some(c => c.name === 'c-a' && c.closed) ? '被壓下' : '放開'}：${ph}`);
       break;
     case 'TRREC':
       if (coil?.on) return line(`${n} 變壓器一次側得電 → 整流器送出直流 24V`, 'on');

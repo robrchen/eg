@@ -2,7 +2,7 @@ import type { DeviceKind } from '../../model/types';
 import type { ArtFn } from './types';
 import { drawMC } from './mc';
 import { drawTimer } from './timer';
-import { drawKeepRelay } from './keepRelay';
+import { drawKeepRelay, drawRelay11 } from './keepRelay';
 import { drawThry } from './thry';
 import { drawNfb } from './nfb';
 import { drawFuse } from './fuse';
@@ -11,7 +11,7 @@ import { drawTB1, drawTB2, drawTB16, drawTBM, drawGroundBar } from './terminalBl
 import { rect, text } from './svg';
 import { drawRelay8 } from './relay8';
 import { drawLC, drawLC2, drawElectrode, drawFloat } from './levelCtrl';
-import { drawTrRec, drawCounter, drawLS } from './press';
+import { drawTrRec, drawCounter, drawLS, drawPhoto } from './press';
 
 export type { ArtCtx, ArtFn } from './types';
 export { buildDefs } from './defs';
@@ -33,6 +33,7 @@ const ART: Record<DeviceKind, ArtFn> = {
   LC: drawLC, ELEC: drawElectrode, FS: drawFloat,
   LC2: drawLC2, BS: drawFloat, TB12: drawTBM,
   MCP: drawMC, TRREC: drawTrRec, CNT: drawCounter, LS: drawLS, TB4W: drawTB2,
+  TRI: drawTimer, RY3: drawRelay11, PH: drawPhoto, NFB2: drawNfb,
 };
 
 /** 沒有專屬外觀的器具：一塊有名字的板子 */

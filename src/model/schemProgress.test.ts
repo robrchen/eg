@@ -35,7 +35,10 @@ describe('單線圖實時進度', () => {
       const p = computeProgress(q, D, []);
       expect(p.done).toBe(0);
       expect(p.bad).toBe(0);
-      expect(p.nets.filter(n => n.need > 0).every(n => n.state === 'none')).toBe(true);
+      // 第六題：兩組光電開關的電源（220V、0V）與配線板接地由考場預先並聯，這 3 個節點一開始就「接了一部分」
+      const started = p.nets.filter(n => n.need > 0 && n.state !== 'none');
+      expect(started.every(n => n.state === 'part')).toBe(true);
+      expect(started.length).toBe(q.id === 'q2-6' ? 3 : 0);
       expect(p.total).toBeGreaterThan(10);
     });
     it(`${q.id}：參考接線 → 全部完成、沒有接錯與多餘，符號不改認`, () => {

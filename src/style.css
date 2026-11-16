@@ -890,6 +890,28 @@ body.drilling #app { visibility: hidden; }
 .device .cnt-set { fill: #9fe0a8; font-family: 'Consolas', 'Menlo', monospace; font-weight: 700; }
 .device .pb-cap.ls-plunger, .device .pb-cap.ls-plunger.pressed { transform-box: fill-box; transform-origin: center; transition: transform .08s ease-out; filter: none; }
 .device .pb-cap.ls-plunger.pressed, .device .pb-cap.ls-plunger.down { transform: translateY(3.2px); }
+/* 第六題器具：光電開關 */
+.device .ph-lens { fill: #ff5a3c; }
+.device .ph-beam { fill: none; stroke: #ff5a3c; stroke-width: .9; stroke-dasharray: 2.4 1.8; opacity: .85; }
+.device.blocked .ph-beam { opacity: .15; }
+.device .ph-hit { fill: rgba(255,255,255,.04); stroke: rgba(120,130,145,.5); stroke-width: .4; stroke-dasharray: 2 2; }
+.device .ph-person { fill: #3d7be0; opacity: 0; transition: opacity .15s; }
+.device.blocked .ph-person { opacity: 1; }
+.device .pb-cap.ph-zone, .device .pb-cap.ph-zone.pressed { transform: none; filter: none; cursor: pointer; }
+/* 自動門場景（第六題） */
+.dr-wall { fill: #3a3f46; }
+.dr-leaf { fill: rgba(140,200,255,.28); stroke: #9fd0ff; stroke-width: 1.2; }
+.dr-track { stroke: #6b7380; stroke-width: 2; }
+.dr-beam { stroke: #ff5a3c; stroke-width: 1.2; stroke-dasharray: 3 2.4; }
+.dr-beam.cut { opacity: .15; }
+.dr-sensor { fill: #4a5059; stroke: #2c3137; stroke-width: .8; }
+.dr-person { fill: #ffd84d; transition: transform .2s linear; }
+.dr-ls { fill: #c9d1da; stroke: #2c3137; stroke-width: .8; }
+.dr-ls.on { fill: #4dff9a; }
+.dr-sign { fill: #2a3038; stroke: #343b45; stroke-width: 1; }
+.dr-sign.on { fill: #5c4a12; stroke: #ffd84d; }
+.dr-sign-text { fill: #6b7380; font-family: var(--font); font-weight: 800; text-anchor: middle; }
+.dr-sign.on + .dr-sign-text { fill: #ffe45c; }
 /* 沖床機場景（第五題） */
 .pr-belt { fill: none; stroke: #4a5059; stroke-width: 3; stroke-linecap: round; }
 .pr-dc { fill: none; stroke: #3a4b6b; stroke-width: 4; stroke-linecap: round; }

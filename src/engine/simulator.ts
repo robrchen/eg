@@ -70,6 +70,11 @@ export class Simulator {
   inflow = .03;
   /** 每台污水泵的排水量（每秒水位減量） */
   static readonly PUMP_OUT = .07;
+  /** 門的位置 0（全關）～1（全開）：第六題依開門／關門接觸器吸合推算，全程 DOOR_MS */
+  door = 0;
+  static readonly DOOR_MS = 3000;
+  /** 門自動帶動限制開關：開到底壓下全開 LS、關到底壓下全關 LS（關掉就由使用者自己點 LS） */
+  doorAuto = true;
   /** 自動沖壓（第五題場景）：運轉用接觸器吸合時，每 STROKE_MS 壓一下限制開關 */
   autoStroke = false;
   static readonly STROKE_MS = 1000;
@@ -114,7 +119,7 @@ export class Simulator {
 
   reset(): void {
     for (const [id, s] of this.state) Object.assign(s, { actuated: false, timerMs: 0, timedOut: false, tripped: false, pressed: this.q.devices.find(d => d.id === id)?.kind === 'FS', blown: false, latched: false, actuated2: false, count: 0, edge: false });
-    this.strokeAcc = 0; this.strokeDown = -1;
+    this.strokeAcc = 0; this.strokeDown = -1; this.door = 0;
     this.nfbOn = false; this.shortCircuit = false; this.energized.clear(); this.elapsedMs = 0; this.level = 0;
     this.lastUF = null; this.lastPhases.clear();
     this.events = []; this.prevLive.clear(); this.pressTick.clear(); this.pendingRelease.clear(); this.transit.clear(); this.dirty = true;
@@ -170,7 +175,7 @@ export class Simulator {
     const s = this.state.get(device); if (!s) return;
     const inst = this.q.devices.find(d => d.id === device);
     // 切換式（COS 旋鈕、FS 浮球、水銀浮球開關用手抬起／放下）：點一下換一個狀態
-    if (inst?.kind === 'COS' || inst?.kind === 'FS' || inst?.kind === 'BS') { if (down) this.setSwitch(device, !s.pressed); return; }
+    if (inst?.kind === 'COS' || inst?.kind === 'FS' || inst?.kind === 'BS' || inst?.kind === 'PH') { if (down) this.setSwitch(device, !s.pressed); return; }
     // 自鎖型（EMS）：按一下鎖住、再按一下解除；放開不動作
     if (inst?.latch) {
       if (down) this.userAction('press', device, !s.pressed, () => { s.pressed = !s.pressed; });
@@ -288,6 +293,7 @@ export class Simulator {
     this.lastUF = uf; this.lastPhases = phases;
     this.elapsedMs += dt;
     this.hydroTick(dt);
+    this.doorTick(dt);
 
     // 短路：同一節點出現兩相 → 保險絲燒斷
     let short = false;
@@ -323,7 +329,7 @@ export class Simulator {
         }
         s.actuated = coilOn;
       }
-      if (d.kind === 'TR') {
+      if (d.kind === 'TR' || d.kind === 'TRI') {
         s.actuated = coilOn;
         if (coilOn) { s.timerMs += dt; s.timedOut = s.timerMs >= this.timerOf(d); }
         else { s.timerMs = 0; s.timedOut = false; }
@@ -340,7 +346,9 @@ export class Simulator {
         else if (rst && !set) s.latched = false;
         s.actuated = s.latched;
       }
-      if (d.kind === 'RY') s.actuated = coilOn;
+      if (d.kind === 'RY' || d.kind === 'RY3') s.actuated = coilOn;
+      // 光電開關：有電而且光被遮住（pressed＝有人）才動作
+      if (d.kind === 'PH') s.actuated = coilOn && s.pressed;
       // 棘輪電驛：線圈由無電變有電的那一刻翻轉一次
       if (d.kind === 'MR') {
         if (coilOn && !prevEnergized.has(`${d.id}.coil`)) s.latched = !s.latched;
@@ -408,7 +416,7 @@ export class Simulator {
         if (s.latched && !p.latched) ev('count-up', this.presetOf(d));
         if ((p.latched && !s.latched) || (p.count > 0 && s.count === 0)) ev('count-reset');
       }
-      if (d.kind === 'TR') {
+      if (d.kind === 'TR' || d.kind === 'TRI') {
         if (coilOn && !coilWas) ev('timer-start', this.timerOf(d));
         if (s.timedOut && !p.timedOut) ev('timer-done', this.timerOf(d));
         if (!coilOn && coilWas) ev('timer-reset');
@@ -421,7 +429,7 @@ export class Simulator {
       }
       if (d.kind === 'KR' && s.latched !== p.latched) ev(s.latched ? 'latch-set' : 'latch-reset');
       if (d.kind === 'MR' && s.latched !== p.latched) ev('ratchet');
-      if (d.kind === 'RY' && s.actuated !== p.actuated) ev(s.actuated ? 'actuate' : 'release');
+      if ((d.kind === 'RY' || d.kind === 'RY3' || d.kind === 'PH') && s.actuated !== p.actuated) ev(s.actuated ? 'actuate' : 'release');
       if ((d.kind === 'LC' || d.kind === 'LC2') && s.actuated !== p.actuated) ev(s.actuated ? 'level-on' : 'level-off');
       if (d.kind === 'LC2' && s.actuated2 !== p.actuated2) ev(s.actuated2 ? 'level2-on' : 'level2-off');
       if (d.kind === 'DF' && s.blown && !p.blown) ev('blown');
@@ -441,6 +449,22 @@ export class Simulator {
       if (ph && !was) on.push(tid); else if (!ph && was) off.push(tid);
     }
     if (on.length || off.length) this.emit({ kind: 'live', wave, t: this.elapsedMs, on, off });
+  }
+
+  /** 自動門：開門／關門接觸器單獨吸合時門往那邊移動；門自動帶動限制開關時，到底就壓下對應的 LS */
+  private doorTick(dt: number): void {
+    const sc = this.q.scene;
+    if (sc?.kind !== 'door') return;
+    const op = !!this.state.get(sc.open)?.actuated, cl = !!this.state.get(sc.close)?.actuated;
+    if (op !== cl) {
+      const nv = Math.max(0, Math.min(1, this.door + (op ? 1 : -1) * dt / Simulator.DOOR_MS));
+      if (nv !== this.door) { this.door = nv; this.dirty = true; }
+    }
+    if (!this.doorAuto) return;
+    for (const [id, on] of [[sc.lsOpen, this.door >= 1], [sc.lsClose, this.door <= 0]] as const) {
+      const s = this.state.get(id);
+      if (s && s.pressed !== on) { s.pressed = on; this.dirty = true; }
+    }
   }
 
   /** 自動水位：每台吸合中的泵注水 0.06/s（給水源要有水），固定耗水 0.03/s */
@@ -468,7 +492,7 @@ export class Simulator {
     const out: Record<string, boolean> = {};
     for (const d of this.q.devices) {
       const s = this.state.get(d.id)!;
-      if (d.kind === 'MC' || d.kind === 'TR' || d.kind === 'TRF' || d.kind === 'RY' || d.kind === 'LC' || d.kind === 'MCP' || d.kind === 'TRREC') out[d.id] = s.actuated;
+      if (d.kind === 'MC' || d.kind === 'TR' || d.kind === 'TRF' || d.kind === 'RY' || d.kind === 'LC' || d.kind === 'MCP' || d.kind === 'TRREC' || d.kind === 'TRI' || d.kind === 'RY3' || d.kind === 'PH') out[d.id] = s.actuated;
       if (d.kind === 'CNT') out[d.id] = s.latched;
       if (d.kind === 'LS') out[d.id] = s.pressed;
       if (d.kind === 'TB4W') out[`${d.id}.brake`] = this.energized.has(`${d.id}.brake`);

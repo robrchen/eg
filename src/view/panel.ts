@@ -177,7 +177,7 @@ export class PanelView {
   private drawPreWired(): void {
     const g = el('g', {}, 'prewires');
     const devOf = (tid: string) => tid.slice(0, tid.lastIndexOf('.'));
-    const SIMPLE = new Set(['PB', 'PL', 'BZ', 'THRY', 'COS', 'LC', 'LC2', 'ELEC', 'FS', 'BS', 'CNT', 'LS']);
+    const SIMPLE = new Set(['PB', 'PL', 'BZ', 'THRY', 'COS', 'LC', 'LC2', 'ELEC', 'FS', 'BS', 'CNT', 'LS', 'PH']);
     const cables = new Map<string, { dev: string; xs: number[]; y: number; sx: number[] }>();
     for (const p of this.q.passThrough) {
       if (p.a.startsWith('TB3.') || p.b.startsWith('TB3.')) continue;
@@ -208,12 +208,13 @@ export class PanelView {
       g.appendChild(el('path', { d: `M${x0},${y0} L${x0},${my} L${x1},${my} L${x1},${y1}` }, 'prewire cable'));
     }
     // 主電源（考場已配妥）：電源 → TB1 → NFB 電源側，依電工法規 R 紅、S 白、T 黑
-    const tb1 = this.devices.find(d => d.kind === 'TB1'), nfb = this.devices.find(d => d.kind === 'NFB');
+    const tb1 = this.devices.find(d => d.kind === 'TB1'), nfb = this.devices.find(d => d.kind === 'NFB' || d.kind === 'NFB2');
     if (tb1) {
       const b = this.boards.find(x => x.id === tb1.panel)!;
       for (const [k, ph] of [['A', 'R'], ['B', 'S'], ['C', 'T']] as const) {
         const p = this.termPos.get(`${tb1.id}.${k}`); if (!p) continue;
         const q = nfb && this.termPos.get(`${nfb.id}.電源${k}`);
+        if (nfb?.kind === 'NFB2' && !q) continue;   // 單相：TB1 第三格沒有用到
         const segs: string[] = [];
         if (this.q.tb1AfterNfb && nfb && q) {
           // 第四題：電源 → 主開關 NFB3 電源側；NFB3 負載側 → TB1（再分到 NFB1／NFB2，不畫）
@@ -312,7 +313,7 @@ export class PanelView {
       }
       const wireable = t.wireable !== false && !d.display;
       // 燈／按鈕／BZ 本體上的接點由考場引接到小 TB，本體上不畫方塊與字樣（位置仍登記給引接線用）
-      if (!wireable && (d.kind === 'PB' || d.kind === 'PL' || d.kind === 'BZ' || d.kind === 'COS' || d.kind === 'TB2' || d.kind === 'TB4M' || d.kind === 'TB4W' || d.kind === 'CNT' || d.kind === 'LS' || d.kind === 'TRREC')) continue;
+      if (!wireable && (d.kind === 'PB' || d.kind === 'PL' || d.kind === 'BZ' || d.kind === 'COS' || d.kind === 'TB2' || d.kind === 'TB4M' || d.kind === 'TB4W' || d.kind === 'CNT' || d.kind === 'LS' || d.kind === 'TRREC' || d.kind === 'PH')) continue;
       // TH-RY 的 95/96/98 由考場引接到下方小 TB：本體只畫接點座，不畫點與字
       if (!wireable && d.kind === 'THRY' && t.role !== 'main') continue;
       const tg = el('g', { 'data-tid': tid, transform: `translate(${tx},${ty})` }, 'term' + (wireable ? '' : ' main'));
@@ -327,13 +328,13 @@ export class PanelView {
         screw.appendChild(el('path', { d: 'M-2,0 L2,0 M0,-2 L0,2' }, 'screw-slot'));
         tg.appendChild(screw);
       } else {
-        if (d.kind === 'MC' || d.kind === 'THRY' || d.kind === 'THRY2' || d.kind === 'NFB') tg.appendChild(el('circle', { cx: 0, cy: 0, r: 4 }, 'hit'));
+        if (d.kind === 'MC' || d.kind === 'THRY' || d.kind === 'THRY2' || d.kind === 'NFB' || d.kind === 'NFB2') tg.appendChild(el('circle', { cx: 0, cy: 0, r: 4 }, 'hit'));
         else tg.appendChild(el('rect', { x: -2.2, y: -2.2, width: 4.4, height: 4.4, rx: .6, fill: t.phase ? PHASE_COLOR[t.phase] : ROLE_COLOR[t.role] }, 'dot'));
       }
       g.appendChild(tg);
       // 標籤
       if (t.label && d.kind !== 'TBM4' && d.kind !== 'TBM3' && d.kind !== 'TB8' && d.kind !== 'TB12') {
-        const socket8 = d.kind === 'TR' || d.kind === 'TRF' || d.kind === 'RY' || d.kind === 'MR';
+        const socket8 = d.kind === 'TR' || d.kind === 'TRF' || d.kind === 'RY' || d.kind === 'MR' || d.kind === 'TRI';
         const isTB = d.kind === 'TB16';
         const inner = d.kind === 'PB' || d.kind === 'PL' || d.kind === 'BZ';
         const size = wireable ? (isTB ? 5 : 4.2) : 3.6;
@@ -344,14 +345,14 @@ export class PanelView {
         else if (inner) { ly = t.y < h / 2 ? t.y - 5 : t.y + 8.5; }
         else if (socket8) { ly = t.y < h / 2 ? t.y + 13 : t.y - 10; }   // 編號印在端子排與圓座之間
         else if (d.kind === 'LC' || d.kind === 'LC2') { ly = t.y + 9.5; }   // 61F-G 端子名印在端子排下緣
-        else if (d.kind === 'KR') {
+        else if (d.kind === 'KR' || d.kind === 'RY3') {
           // 外側欄的編號標在螺絲旁；上下排中間兩顆（1、10／6、7）彼此太近，改標在端子外側（上排往上、下排往下）
           if (Math.abs(tx - w / 2) < 12) { ly = t.y < h / 2 ? t.y - 6.6 : t.y + 9.6; }
           else { lx = tx + (tx < w / 2 ? 7.5 : -7.5); ly = t.y + 1.6; anchor = tx < w / 2 ? 'start' : 'end'; }
         }
         else if (t.phase) { lx = tx - 6.5; ly = t.y + 1.6; anchor = 'end'; }   // R/S/T 標在螺絲左側，不被引線壓到
         const lbl = text(lx, ly, t.short ?? t.label, size, wireable ? 'term-label' : 'term-sub', anchor);
-        if (inner || socket8 || d.kind === 'KR' || (d.kind === 'MC' && !wireable) || (d.kind === 'MCP' && t.role === 'mainw')) lbl.style.fill = '#e9ecf0';   // CSS 的 .term-label fill 會蓋過屬性，要用 style
+        if (inner || socket8 || d.kind === 'KR' || d.kind === 'RY3' || (d.kind === 'MC' && !wireable) || (d.kind === 'MCP' && t.role === 'mainw')) lbl.style.fill = '#e9ecf0';   // CSS 的 .term-label fill 會蓋過屬性，要用 style
         g.appendChild(lbl);
         this.termLabels.set(tid, lbl);
       }
@@ -738,11 +739,12 @@ export class PanelView {
       }
       // 限制開關被自動沖壓壓下時也要看得到（.down；用 .pressed 會和滑鼠按壓的收尾打架）
       if (d.kind === 'LS') g.querySelector('.pb-cap')?.classList.toggle('down', !!s?.pressed);
-      if (d.kind === 'TR') {
+      if (d.kind === 'PH') { g.classList.toggle('blocked', !!s?.pressed); g.querySelector('[data-led]')?.classList.toggle('on', !!s?.actuated); }
+      if (d.kind === 'TR' || d.kind === 'TRI') {
         const t = g.querySelector<SVGTextElement>('[data-trtext]')!;
         t.textContent = s?.actuated ? `${Math.max(0, (sim!.timerOf(d) - s.timerMs) / 1000).toFixed(1)}` : '';
       }
-      if (d.kind === 'TR' || d.kind === 'TRF' || d.kind === 'RY' || d.kind === 'MR') {
+      if (d.kind === 'TR' || d.kind === 'TRF' || d.kind === 'RY' || d.kind === 'MR' || d.kind === 'TRI' || d.kind === 'RY3') {
         g.querySelector('[data-trled="pwr"]')?.classList.toggle('on', !!sim?.energized.has(`${d.id}.coil`));
         g.querySelector('[data-trled="out"]')?.classList.toggle('on', !!s?.actuated && !!s?.timedOut);
       }
@@ -784,7 +786,7 @@ export class PanelView {
       }
       if (d.kind === 'PB' && d.latch) g.querySelector('.pb-cap')?.classList.toggle('locked', !!s?.pressed);
       if (d.kind === 'THRY' || d.kind === 'THRY2') { g.querySelector('[data-trip]')!.setAttribute('fill', s?.tripped ? '#ff3b3b' : '#333'); g.classList.toggle('tripped', !!s?.tripped); }
-      if (d.kind === 'NFB') {
+      if (d.kind === 'NFB' || d.kind === 'NFB2') {
         const on = !!sim?.nfbOn;
         const lever = g.querySelector('.nfb-lever')!;
         const prev = this.nfbState.get(d.id);

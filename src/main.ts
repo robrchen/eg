@@ -22,6 +22,7 @@ import { Scene } from './view/scene';
 import { PumpScene } from './view/scenePump';
 import { SumpScene } from './view/sceneSump';
 import { PressScene } from './view/scenePress';
+import { DoorScene } from './view/sceneDoor';
 import { FloatWin } from './view/floatWin';
 import { computeProgress, type NetProgress, type Progress } from './model/schemProgress';
 
@@ -656,8 +657,13 @@ const scene = q.scene?.kind === 'pump'
   ? new PressScene(q, {
     press: (dev, down) => { if (!sim) { if (down) toast('先切到通電測試'); return; } act(s => s.press(dev, down)); if (down) sfx.click(); },
   })
+  : q.scene?.kind === 'door'
+  ? new DoorScene(q, {
+    toggle: dev => { if (!sim) { toast('先切到通電測試'); return; } act(s => s.press(dev, true)); sfx.click(); },
+    set: (dev, on) => { if (sim) act(s => s.setSwitch(dev, on)); },
+  })
   : new Scene(q);
-const sceneWin = new FloatWin(q.scene?.kind === 'pump' ? '場景：抽水泵與水塔' : q.scene?.kind === 'sump' ? '場景：污排水泵與污水池' : q.scene?.kind === 'press' ? '場景：沖床機與直流煞車' : '場景：電動機');
+const sceneWin = new FloatWin(q.scene?.kind === 'pump' ? '場景：抽水泵與水塔' : q.scene?.kind === 'sump' ? '場景：污排水泵與污水池' : q.scene?.kind === 'press' ? '場景：沖床機與直流煞車' : q.scene?.kind === 'door' ? '場景：自動門' : '場景：電動機');
 scene.onFloat = () => sceneWin.toggle(scene.root);
 hud.mountTop('sim', scene.root);
 

@@ -68,3 +68,30 @@ export const drawLS: ArtFn = (g, d, c) => {
     g.appendChild(text(c.tx(t), t.y - 5.4, t.id, 3, 'print'));
   }
 };
+
+/**
+ * 光電開關（透過型，箱外配線板上）：左投光器、右受光器，中間一道紅外線；有人遮住時畫一個人擋在中間、光束斷掉。
+ * 鉤子：.pb-cap.ph-zone[data-cap]（通電測試點一下切換有人／沒人）、g.blocked（由 setSim 切）、[data-led]（動作燈）。
+ */
+export const drawPhoto: ArtFn = (g, d, c) => {
+  const { w, h } = c;
+  g.appendChild(rect(1.2, 1.6, w, 12, 2, 'drop'));
+  g.appendChild(rect(0, 0, w, 12, 2, 'shell-black ' + c.bodyCls));
+  bevel(g, 0, 0, w, 12, 2, .5);
+  // 投光器、受光器
+  for (const x of [2, w - 14]) { g.appendChild(rect(x, 22, 12, 18, 2, 'shell-mid')); bevel(g, x, 22, 12, 18, 2, .4); }
+  g.appendChild(el('circle', { cx: 12, cy: 31, r: 1.6 }, 'ph-lens'));
+  g.appendChild(el('circle', { cx: w - 12, cy: 31, r: 1.6 }, 'ph-lens'));
+  g.appendChild(el('path', { d: `M14,31 L${w - 14},31` }, 'ph-beam'));
+  led(g, w - 8, 25.5, 1.3, 'led-red', { 'data-led': d.id });
+  // 中間的偵測區：點一下切換有人／沒人
+  const zone = el('g', { 'data-cap': d.id }, 'pb-cap ph-zone');
+  zone.appendChild(rect(16, 16, w - 32, 30, 3, 'ph-hit'));
+  const person = el('g', {}, 'ph-person');
+  person.appendChild(el('circle', { cx: w / 2, cy: 22, r: 4 }));
+  person.appendChild(el('path', { d: `M${w / 2 - 6},44 L${w / 2 - 5},30 Q${w / 2},26 ${w / 2 + 5},30 L${w / 2 + 6},44 Z` }));
+  zone.appendChild(person);
+  zone.appendChild(el('title')).textContent = '光電開關：通電測試點一下切換「有人遮住／沒人」';
+  g.appendChild(zone);
+  g.appendChild(text(w / 2, h + 5, `${c.label}（${d.desc?.includes('內') ? '門內側' : '門外側'}）`, 3.6, 'device-sub'));
+};
