@@ -489,6 +489,9 @@ button { font-family: inherit; }
 .wire-list li:last-child { border-bottom: none; }
 .wire-list li:hover, .wire-list li.sel { background: #343c47; }
 .wire-list li .del { color: var(--bad); cursor: pointer; padding: 4px 8px; font-size: 16px; }
+.wire-list li .lock { padding: 4px 8px; font-size: 13px; opacity: .8; }
+.main-toggle { margin: 6px 0; }
+.main-toggle .btn.on { border-color: var(--accent); color: var(--accent); }
 .wire-list li .tag { color: var(--muted); font-size: 12px; margin-right: 6px; }
 .wire-list li b { color: var(--accent-2); }
 .status-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }

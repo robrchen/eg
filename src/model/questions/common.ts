@@ -1,4 +1,5 @@
 import type { DeviceInstance, PassThrough, QuestionDef, TeacherStep, Wire } from '../types';
+import { powerWireClass } from '../../library';
 
 /** 過門線 TB3.n ↔ TB4.n（已配妥） */
 export const doorLinks: PassThrough[] = Array.from({ length: 16 }, (_, i) => ({ a: `TB3.${i + 1}`, b: `TB4.${i + 1}` }));
@@ -47,4 +48,24 @@ export function expandChainOf(devices: DeviceInstance[], chain: string, stepNo =
 /** 題目的參考接線（步驟鏈全部展開） */
 export function teacherWiresOf(q: Pick<QuestionDef, 'devices' | 'teacherSteps'>, steps: TeacherStep[] = q.teacherSteps): Wire[] {
   return steps.flatMap(s => expandChainOf(q.devices, s.chain, s.n));
+}
+
+/** 「考生要配的主線路」的參考導線（題目的 mainSteps；沒有就回空陣列）。導線 id 固定（t步驟-序號），用來辨認是預先接好的那幾條 */
+export function mainWiresOf(q: Pick<QuestionDef, 'devices' | 'teacherSteps' | 'mainSteps'>): Wire[] {
+  const set = new Set(q.mainSteps ?? []);
+  return set.size ? teacherWiresOf(q, q.teacherSteps.filter(s => set.has(s.n))) : [];
+}
+/**
+ * 「主線路已接好」：把參考的主線路放在最前面，並拿掉使用者自己接的主線路線（黑／藍那幾種），其餘控制線原樣保留。
+ */
+export function withMainWires(q: Pick<QuestionDef, 'devices' | 'teacherSteps' | 'mainSteps'>, wires: Wire[]): Wire[] {
+  const main = mainWiresOf(q);
+  if (!main.length) return wires;
+  const ids = new Set(main.map(w => w.id));
+  return [...main.map(w => ({ ...w })), ...wires.filter(w => !ids.has(w.id) && powerWireClass(q.devices, w) === null)];
+}
+/** 切回「自己接主線路」：拿掉預先接好的那幾條 */
+export function withoutMainWires(q: Pick<QuestionDef, 'devices' | 'teacherSteps' | 'mainSteps'>, wires: Wire[]): Wire[] {
+  const ids = new Set(mainWiresOf(q).map(w => w.id));
+  return wires.filter(w => !ids.has(w.id));
 }

@@ -145,6 +145,7 @@ export const Q2_5: QuestionDef = {
   passThrough,
   timerDefaultSec: 5,
   teacherSteps,
+  mainSteps: [19, 20, 21, 22, 23, 24, 25, 26, 27],
   images: { circuit: circuitImg, layout: layoutImg },
   schematic: Q2_5_SCHEMATIC,
   scene: { kind: 'press', mc: 'MC', brake: 'MCB', motor: 'TB2', rec: 'REC', counter: 'CNT', ls: 'LS', thry: 'THRY' },

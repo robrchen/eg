@@ -23,6 +23,10 @@ export interface HudCallbacks {
   switchQuestion(id: string): void;
   guideJump(step: number): void;
   toggleSound(): boolean;
+  /** 主線路已接好？（題目沒有可切換的主線路就回 null） */
+  mainDone(): boolean | null;
+  toggleMain(): boolean;
+  wireLocked(id: string): boolean;
   chainOn(): boolean;
   toggleChain(): boolean;
   showPanel(p: PanelId): void;
@@ -46,6 +50,9 @@ export class Hud {
   private nfbBtn!: HTMLButtonElement;
   private tripBtns: [string, HTMLButtonElement][] = [];
   private timerLabel!: HTMLElement;
+  /** 「主線路已接好」的切換鈕（選單一顆、導線分頁一顆），切換後一起更新文字 */
+  private mainBtns: [HTMLElement, () => string][] = [];
+  private toggleMain(): void { this.cb.toggleMain(); for (const [b, label] of this.mainBtns) { b.textContent = label(); b.classList.toggle('on', !!this.cb.mainDone()); } }
   private panes = new Map<string, HTMLElement>();
   private tabs = new Map<string, HTMLButtonElement>();
   private panelTabBtns: [string, HTMLButtonElement][] = [];   // 同一個 key 會有兩顆（工具列、手機版分頁列）
@@ -126,6 +133,10 @@ export class Hud {
     item('匯入接線 JSON', () => this.cb.importJSON());
     this.soundBtn = item('音效：開', () => { const on = this.cb.toggleSound(); this.soundBtn.textContent = `音效：${on ? '開' : '關'}`; });
     const chainBtn = item(`連續拉線：${this.cb.chainOn() ? '開' : '關'}`, () => { chainBtn.textContent = `連續拉線：${this.cb.toggleChain() ? '開' : '關'}`; });
+    if (this.cb.mainDone() !== null) {
+      const mainLabel = () => `主線路：${this.cb.mainDone() ? '已接好（只練控制）' : '自己接'}`;
+      this.mainBtns.push([item(mainLabel(), () => this.toggleMain()), mainLabel]);
+    }
     dd.appendChild(document.createElement('hr'));
     item('（開發）一鍵標準接線', () => this.cb.autoWire());
     const reset = item('全部重來', () => this.cb.resetAll()); reset.style.color = '#ff8080';
@@ -161,7 +172,18 @@ export class Hud {
     const w = mk('wires', '導線');
     this.wireTab = w.b;
     this.wireList = h('ul', 'wire-list');
-    w.pane.append(h('div', 'hint', '滑到清單項目會在面板上高亮該導線；點擊定位；✕ 刪除。面板上點導線選取後按 Delete 也可刪除。'), this.wireList);
+    w.pane.append(h('div', 'hint', '滑到清單項目會在面板上高亮該導線；點擊定位；✕ 刪除。面板上點導線選取後按 Delete 也可刪除。'));
+    if (this.cb.mainDone() !== null) {
+      // 主線路（變壓器電源側＋直流煞車）可切換成已接好，方便只測控制電路
+      const row = h('div', 'row main-toggle');
+      const label = () => (this.cb.mainDone() ? '主線路：已接好 🔒　→ 改成自己接' : '主線路：自己接　→ 改成已接好');
+      const b = btn(label(), 'small', () => this.toggleMain());
+      b.title = '已接好：變壓器電源側（黑）與直流煞車（藍）先幫你接上並鎖住，只練控制電路';
+      this.mainBtns.push([b, label]);
+      row.appendChild(b);
+      w.pane.appendChild(row);
+    }
+    w.pane.appendChild(this.wireList);
     // 通電
     const s = mk('sim', '通電');
     const sRow = h('div', 'row');
@@ -239,9 +261,14 @@ export class Hud {
       const li = document.createElement('li');
       li.className = w.id === s.selectedWire ? 'sel' : '';
       li.innerHTML = `<span><span class="tag">${w.panel === 'device' ? '器' : '操'}</span><b>${w.a}</b> ↔ <b>${w.b}</b></span>`;
-      const del = h('span', 'del', '✕'); del.title = '刪除';
-      del.onclick = ev => { ev.stopPropagation(); this.cb.removeWire(w.id); };
-      li.appendChild(del);
+      if (this.cb.wireLocked(w.id)) {
+        const lock = h('span', 'lock', '🔒'); lock.title = '預先接好的主線路（鎖住）';
+        li.appendChild(lock);
+      } else {
+        const del = h('span', 'del', '✕'); del.title = '刪除';
+        del.onclick = ev => { ev.stopPropagation(); this.cb.removeWire(w.id); };
+        li.appendChild(del);
+      }
       li.onclick = () => this.cb.focusWire(w.id);
       li.onpointerenter = () => this.cb.hoverWire(w.id);
       li.onpointerleave = () => this.cb.hoverWire(null);

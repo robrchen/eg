@@ -218,6 +218,11 @@ export interface QuestionDef {
   schematic?: SchDiagram;
   /** 場景動畫：電動機（預設；器具 id 省略則依 MCF／MCR／MCS／MCD、TR｜TR1、THRY、EMS 猜）或抽水泵（第三題） */
   scene?: MotorScene | PumpScene | SumpScene | PressScene;
+  /**
+   * 參考接線裡屬於「考生要配的主線路」的步驟編號（第五題：變壓器電源側＋直流煞車）。
+   * 有設定的題目可以切換成「主線路已接好」：這幾步的線先幫你接上並鎖住，只練控制電路。
+   */
+  mainSteps?: number[];
   /** TB1 位在主開關（NFB）的負載側（第四題：電源 → NFB3 → TB1 → NFB1／NFB2），NFB 沒投入時 TB1 沒電 */
   tb1AfterNfb?: boolean;
 }

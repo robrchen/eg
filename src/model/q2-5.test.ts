@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Q2_5 } from './questions/q2-5';
-import { teacherWiresOf } from './questions/common';
+import { teacherWiresOf, mainWiresOf, withMainWires, withoutMainWires } from './questions/common';
 import { connectivity, mainPhases } from './schematic';
 import { elementError, netMismatches, coverage, pinClashes } from './schematicCheck';
 import { structuralChecks, runScenario, grade } from '../engine/grader';
@@ -140,6 +140,41 @@ describe('第二站第五題 功能劇本（參考接線）', () => {
     expect(text).toContain('直流煞車中');
     expect(text).toContain('RESET 輸入');
     expect(text).toContain('直流煞車結束');
+  });
+});
+
+describe('第二站第五題 主線路已接好／自己接', () => {
+  const main = mainWiresOf(q);
+  it('主線路是那 9 條黑／藍線（步驟 19～27）', () => {
+    expect(main.length).toBe(9);
+    expect(main.every(w => powerWireClass(q.devices, w) !== null)).toBe(true);
+    expect(ref.filter(w => powerWireClass(q.devices, w) !== null).length).toBe(9);
+  });
+  it('空白 → 已接好：只有主線路；直流煞車主電路單獨就會動（手動讓 MCB 吸合不了，所以只驗接線結構）', () => {
+    const w = withMainWires(q, []);
+    expect(w.map(x => x.id)).toEqual(main.map(x => x.id));
+    const p = computeProgress(q, D, w);
+    expect(p.bad).toBe(0);
+    expect(p.done).toBeGreaterThan(0);
+  });
+  it('已接好時，使用者自己接的主線路線被換掉、控制線保留；再接上其餘控制線就及格', () => {
+    const mine = [{ id: 'u1', a: 'NFB.C', b: 'MCB.T', panel: 'device' as const }, { id: 'u2', a: 'NFB.A', b: 'DF3.上', panel: 'device' as const }];
+    const w = withMainWires(q, mine);
+    expect(w.some(x => x.id === 'u1')).toBe(false);
+    expect(w.some(x => x.id === 'u2')).toBe(true);
+    expect(w.length).toBe(10);
+    const ctl = ref.filter(x => powerWireClass(q.devices, x) === null);
+    expect(grade(q, withMainWires(q, ctl), q.timerDefaultSec).pass).toBe(true);
+  });
+  it('切回自己接：預先接好的 9 條拿掉，其餘不動', () => {
+    const w = withoutMainWires(q, withMainWires(q, ref));
+    expect(w.length).toBe(ref.length - 9);
+    expect(w.every(x => powerWireClass(q.devices, x) === null)).toBe(true);
+  });
+  it('沒有 mainSteps 的題目不受影響', () => {
+    const q0 = { devices: q.devices, teacherSteps: q.teacherSteps };
+    expect(mainWiresOf(q0)).toEqual([]);
+    expect(withMainWires(q0, ref)).toBe(ref);
   });
 });
 

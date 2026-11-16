@@ -1,7 +1,7 @@
 import { currentQuestion, QUESTIONS, switchQuestion } from './model/questions';
 import { expandChainOf, teacherWiresOf } from './model/questions/common';
 import type { PanelId, Wire } from './model/types';
-import { defOf, ROLE_COLOR, ROLE_NAME, phaseLabel, groundOk } from './library';
+import { defOf, ROLE_COLOR, ROLE_NAME, phaseLabel, groundOk, powerWireClass } from './library';
 import { Store, type Mode } from './store';
 import { Simulator } from './engine/simulator';
 import { grade } from './engine/grader';
@@ -234,6 +234,7 @@ function onTerminal(tid: string): void {
   if (panelOf(pending) !== panel) { sfx.error(); toast('器具板與操作面板之間要經過 TB3 ↔ TB4 過門線，不能直接連', 'bad'); return; }
   if (store.countAt(tid) >= 2) { sfx.error(); toast(`${tid} 已接 2 條線`, 'bad'); return; }
   if (store.hasWire(pending, tid)) { sfx.error(); toast('這兩個端子已經有導線', 'bad'); return; }
+  if (store.state.mainDone && powerWireClass(q.devices, { a: pending, b: tid })) { sfx.error(); toast('主線路已設成「已接好」，不用再接；要自己接請到 ☰ 或導線分頁切換', 'bad'); return; }
   if (!groundOk(q, pending, tid)) { sfx.error(); toast('接地端子只能與接地端子相接（G ↔ E、E3 ↔ G，綠色接地線）', 'bad'); return; }
   const a = pending;
   if (store.state.mode === 'guide' && !guideAccepts(a, tid)) {
@@ -298,15 +299,17 @@ function cancelPending(): void {
   render();
 }
 
+const LOCKED_MSG = '這條是預先接好的主線路；要自己接請到 ☰ 或導線分頁切換成「自己接」';
 function removeWire(id: string): void {
+  if (store.isLocked(id)) { sfx.error(); toast(LOCKED_MSG, 'bad'); return; }
   undoStack.push([...store.state.wires]);
   store.removeWire(id);
   sfx.remove();
 }
 /** 刪除某端子／某器具上的所有導線（一次可復原） */
 function removeWiresWhere(pred: (w: Wire) => boolean, what: string): void {
-  const ids = store.state.wires.filter(pred).map(w => w.id);
-  if (!ids.length) return;
+  const ids = store.state.wires.filter(pred).filter(w => !store.isLocked(w.id)).map(w => w.id);
+  if (!ids.length) { if (store.state.wires.some(pred)) toast(LOCKED_MSG, 'bad'); return; }
   undoStack.push([...store.state.wires]);
   for (const id of ids) store.removeWire(id);
   sfx.remove();
@@ -566,6 +569,16 @@ const hud = new Hud(q, store, {
   simTimer: sec => { store.update({ timerSec: sec }); if (sim) sim.timerMs = sec * 1000; },
   guideJump,
   toggleSound: () => { sfx.setEnabled(!sfx.isEnabled()); return sfx.isEnabled(); },
+  mainDone: () => (store.hasMain ? store.state.mainDone : null),
+  toggleMain: () => {
+    const on = !store.state.mainDone;
+    undoStack.length = 0;   // 切換前後的導線組成不同，不讓復原跨過去
+    if (pending) cancelPending();
+    store.setMainDone(on);
+    toast(on ? '主線路已接好（鎖住）：只練控制電路' : '主線路已拆掉：自己接變壓器電源側與直流煞車', 'ok');
+    return on;
+  },
+  wireLocked: id => store.isLocked(id),
   chainOn: () => chainOn,
   toggleChain: () => { chainOn = !chainOn; try { localStorage.setItem(CHAIN_KEY, chainOn ? '1' : '0'); } catch { /* ignore */ } return chainOn; },
   showPanel, showAll, showSide,

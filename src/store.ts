@@ -1,4 +1,5 @@
 import type { DeviceInstance, PanelId, QuestionDef, Wire } from './model/types';
+import { mainWiresOf, withMainWires, withoutMainWires } from './model/questions/common';
 
 /** 器具設定視窗可改的欄位（只動外觀與動作參數，不動腳位） */
 export type DeviceOverride = Partial<Pick<DeviceInstance, 'label' | 'desc' | 'color' | 'timerSec' | 'latch'>>;
@@ -15,6 +16,8 @@ export interface AppState {
   startedAt: number | null;
   elapsedBefore: number;  // 暫停前累計 ms
   selectedWire: string | null;
+  /** 主線路已接好（題目有 mainSteps 才有意義）：那幾條線預先接上並鎖住 */
+  mainDone: boolean;
 }
 
 type Listener = () => void;
@@ -29,10 +32,11 @@ export class Store {
   private seq = 0;
 
   constructor(readonly q: QuestionDef) {
+    this.mainIds = new Set(mainWiresOf(q).map(w => w.id));
     this.key = `yishipei:${q.id}:v${q.rev ?? 2}`; // v2：小 TB 腳位順序改為講義實物（a a b b / 3P），舊存檔不相容
     this.state = {
       wires: [], mode: 'wire', panel: 'device', guideStep: 0,
-      timerSec: q.timerDefaultSec, startedAt: null, elapsedBefore: 0, selectedWire: null,
+      timerSec: q.timerDefaultSec, startedAt: null, elapsedBefore: 0, selectedWire: null, mainDone: false,
     };
     for (const d of q.devices) this.baseline.set(d.id, Object.fromEntries(OVR_KEYS.map(k => [k, d[k]])) as DeviceOverride);
     this.load();
@@ -79,7 +83,22 @@ export class Store {
     this.save(); this.emit();
   }
 
-  setWires(wires: Wire[]): void { this.state.wires = wires; this.state.selectedWire = null; this.save(); this.emit(); }
+  setWires(wires: Wire[]): void { this.state.wires = this.fixMain(wires); this.state.selectedWire = null; this.save(); this.emit(); }
+
+  /** 這題能不能切換「主線路已接好」 */
+  get hasMain(): boolean { return !!this.q.mainSteps?.length; }
+  /** 主線路已接好時，預先接上的那幾條線不能刪 */
+  isLocked(id: string): boolean { return this.state.mainDone && this.mainIds.has(id); }
+  private mainIds: Set<string> = new Set();
+  /** 主線路已接好時，任何一次整批換線（復原、匯入、重來）之後都要保持那幾條線在 */
+  private fixMain(wires: Wire[]): Wire[] { return this.hasMain && this.state.mainDone ? withMainWires(this.q, wires) : wires; }
+  setMainDone(on: boolean): void {
+    if (!this.hasMain || on === this.state.mainDone) return;
+    this.state.mainDone = on;
+    this.state.wires = on ? withMainWires(this.q, this.state.wires) : withoutMainWires(this.q, this.state.wires);
+    this.state.selectedWire = null;
+    this.save(); this.emit();
+  }
 
   countAt(tid: string): number { return this.state.wires.reduce((n, w) => n + (w.a === tid ? 1 : 0) + (w.b === tid ? 1 : 0), 0); }
   hasWire(a: string, b: string): boolean { return this.state.wires.some(w => (w.a === a && w.b === b) || (w.a === b && w.b === a)); }
@@ -92,14 +111,14 @@ export class Store {
     this.save(); this.emit();
   }
   resetAll(): void {
-    this.state.wires = []; this.state.guideStep = 0; this.state.startedAt = null; this.state.elapsedBefore = 0; this.state.selectedWire = null;
+    this.state.wires = this.fixMain([]); this.state.guideStep = 0; this.state.startedAt = null; this.state.elapsedBefore = 0; this.state.selectedWire = null;
     this.save(); this.emit();
   }
 
   save(): void {
     try {
-      const { wires, guideStep, timerSec, elapsedBefore, startedAt, panel, mode } = this.state;
-      localStorage.setItem(this.key, JSON.stringify({ wires, guideStep, timerSec, elapsedBefore, startedAt, panel, mode, overrides: this.overrides }));
+      const { wires, guideStep, timerSec, elapsedBefore, startedAt, panel, mode, mainDone } = this.state;
+      localStorage.setItem(this.key, JSON.stringify({ wires, guideStep, timerSec, elapsedBefore, startedAt, panel, mode, mainDone, overrides: this.overrides }));
     } catch { /* ignore */ }
   }
   load(): void {
@@ -110,6 +129,8 @@ export class Store {
       if (d.overrides && typeof d.overrides === 'object') this.overrides = d.overrides;
       delete d.overrides;
       Object.assign(this.state, d);
+      this.state.mainDone = !!this.state.mainDone && this.hasMain;
+      this.state.wires = this.fixMain(this.state.wires);
       if (this.state.mode === 'sim') this.state.mode = 'wire';
     } catch { /* ignore */ }
   }
