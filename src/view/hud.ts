@@ -179,9 +179,10 @@ export class Hud {
     const range = document.createElement('input');
     range.type = 'range'; range.min = '1'; range.max = '30'; range.value = String(this.store.state.timerSec);
     range.oninput = () => { this.cb.simTimer(Number(range.value)); this.timerLabel.textContent = `${yd} 設定 ${range.value} 秒`; };
-    if (!this.q.devices.some(d => d.kind === 'TR' || d.kind === 'TRF')) { this.timerLabel.style.display = 'none'; range.style.display = 'none'; }
+    // 沒有計時器，或每一顆的秒數都由題目指定（滑桿調不到任何一顆）→ 不顯示滑桿
+    if (!this.q.devices.some(d => d.kind === 'TR' && d.timerSec === undefined)) { this.timerLabel.style.display = 'none'; range.style.display = 'none'; }
     this.statusGrid = h('div', 'status-grid');
-    const pbs = this.q.devices.filter(d => d.kind === 'PB').map(d => d.id + (d.latch ? '（按一下自鎖）' : '')).join(' / ') + (this.q.devices.some(d => d.kind === 'COS') ? '；點 COS 旋鈕切換手動／自動' : '') + (this.q.devices.some(d => d.kind === 'BS') ? '；點浮球可用手抬起／放下' : '');
+    const pbs = this.q.devices.filter(d => d.kind === 'PB').map(d => d.id + (d.latch ? '（按一下自鎖）' : '')).join(' / ') + (this.q.devices.some(d => d.kind === 'COS') ? '；點 COS 旋鈕切換手動／自動' : '') + (this.q.devices.some(d => d.kind === 'BS') ? '；點浮球可用手抬起／放下' : '') + (this.q.devices.some(d => d.kind === 'LS') ? '；按住 LS＝壓下柱塞（計數一次）' : '');
     s.pane.append(h('div', 'hint', `切到「通電測試」模式後，在操作面板按 ${pbs}；NFB 可點器具板上的把手。${fixed ? `<br>${fixed}（依電路圖設定）。` : ''}`), sRow, this.timerLabel, range, this.statusGrid);
     // 引導
     const g = mk('guide', '引導');
@@ -265,7 +266,7 @@ export class Hud {
       const snap = sim.snapshot();
       this.statusGrid.replaceChildren();
       for (const d of this.q.devices) {
-        if (!['MC', 'TR', 'TRF', 'KR', 'BZ', 'PL', 'RY', 'MR', 'LC', 'COS', 'FS', 'LC2', 'BS'].includes(d.kind)) continue;
+        if (!['MC', 'TR', 'TRF', 'KR', 'BZ', 'PL', 'RY', 'MR', 'LC', 'COS', 'FS', 'LC2', 'BS', 'MCP', 'CNT', 'TB4W'].includes(d.kind)) continue;
         const cls = d.kind === 'PL' ? `lamp${d.color === '#2ecc71' ? 'G' : d.color === '#f1c40f' ? 'Y' : 'R'}` : d.kind === 'BZ' ? 'bz' : '';
         const name = d.label ?? d.id;
         const label = d.kind === 'KR' ? `KR ${snap[d.id] ? '正' : '反'}`
@@ -274,9 +275,11 @@ export class Hud {
           : d.kind === 'COS' ? `${name} ${snap[d.id] ? '自動' : '手動'}`
           : d.kind === 'LC2' ? `${name} ${snap[`${d.id}.U2`] ? '異常水位' : snap[d.id] ? '高水位' : ''}`
           : d.kind === 'BS' ? `${name} ${snap[d.id] ? '浮起' : '落下'}`
+          : d.kind === 'CNT' ? `${name} ${sim.state.get(d.id)?.count ?? 0}/${sim.presetOf(d)}`
+          : d.kind === 'TB4W' ? '直流煞車'
           : d.kind === 'FS' ? `${name} ${snap[d.id] ? '有水' : '無水'}`
           : name;
-        this.statusGrid.appendChild(h('div', `cell ${cls} ${snap[d.id] ? 'on' : ''}`, label));
+        this.statusGrid.appendChild(h('div', `cell ${cls} ${(d.kind === 'TB4W' ? snap[`${d.id}.brake`] : snap[d.id]) ? 'on' : ''}`, label));
       }
       if (sim.shortCircuit) { const c = h('div', 'cell on', '短路！D-F 燒斷'); c.style.cssText = 'grid-column: span 3; background:#6b2323; border-color:#ff5c5c'; this.statusGrid.appendChild(c); }
     } else {

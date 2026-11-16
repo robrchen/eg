@@ -18,6 +18,7 @@ const WANT: Record<string, (x: El) => boolean> = {
   'sw-nc': x => x.kind === 'contact' && x.type === 'b' && x.driver === 'press',
   'lv-nc': x => x.kind === 'contact' && x.type === 'b' && x.driver === 'level',
   'pb-no': x => x.kind === 'contact' && x.type === 'a' && x.driver === 'press',
+  'ls-no': x => x.kind === 'contact' && x.type === 'a' && x.driver === 'press',
   'pb-nc': x => x.kind === 'contact' && x.type === 'b' && x.driver === 'press',
   'td-no': x => x.kind === 'contact' && x.type === 'a' && x.driver === 'timer',
   'td-nc': x => x.kind === 'contact' && x.type === 'b' && x.driver === 'timer',

@@ -1,7 +1,7 @@
 import { currentQuestion, QUESTIONS, switchQuestion } from './model/questions';
 import { expandChainOf, teacherWiresOf } from './model/questions/common';
 import type { PanelId, Wire } from './model/types';
-import { defOf, ROLE_COLOR, ROLE_NAME, PHASE_NAME, groundOk } from './library';
+import { defOf, ROLE_COLOR, ROLE_NAME, phaseLabel, groundOk } from './library';
 import { Store, type Mode } from './store';
 import { Simulator } from './engine/simulator';
 import { grade } from './engine/grader';
@@ -21,6 +21,7 @@ import { openDeviceDialog } from './view/deviceDialog';
 import { Scene } from './view/scene';
 import { PumpScene } from './view/scenePump';
 import { SumpScene } from './view/sceneSump';
+import { PressScene } from './view/scenePress';
 import { FloatWin } from './view/floatWin';
 import { computeProgress, type NetProgress, type Progress } from './model/schemProgress';
 
@@ -75,7 +76,7 @@ function terminalDetail(tid: string, withDevice: boolean): string {
     ? `${inst.label ?? inst.id}${inst.desc ? `<small style="color:#98a2ad;font-weight:400">（${inst.desc}）</small>` : ''} · `
     : '';
   return `<div class="tt-title">${head}${def.label || '無編號'}${def.sub ? ` <small>(${def.sub})</small>` : ''}<span class="role" style="background:${ROLE_COLOR[def.role]}">${ROLE_NAME[def.role]}</span></div>
-    <div class="tt-sub">${partners.length}/2 條線${live ? `　· 帶電 ${PHASE_NAME[live] ?? live} 相` : ''}${canWire() ? (pending ? '　· 點擊完成拉線' : '　· 點擊開始拉線') : ''}</div>
+    <div class="tt-sub">${partners.length}/2 條線${live ? `　· 帶電 ${phaseLabel(live)}` : ''}${canWire() ? (pending ? '　· 點擊完成拉線' : '　· 點擊開始拉線') : ''}</div>
     <div class="tt-to">${to}</div>`;
 }
 
@@ -638,8 +639,12 @@ const scene = q.scene?.kind === 'pump'
     level: v => { if (!sim) { toast('先切到通電測試'); return; } act(s => s.setLevel(v)); },
     toggle: dev => { if (!sim) { toast('先切到通電測試'); return; } act(s => s.press(dev, true)); sfx.click(); },
   })
+  : q.scene?.kind === 'press'
+  ? new PressScene(q, {
+    press: (dev, down) => { if (!sim) { if (down) toast('先切到通電測試'); return; } act(s => s.press(dev, down)); if (down) sfx.click(); },
+  })
   : new Scene(q);
-const sceneWin = new FloatWin(q.scene?.kind === 'pump' ? '場景：抽水泵與水塔' : q.scene?.kind === 'sump' ? '場景：污排水泵與污水池' : '場景：電動機');
+const sceneWin = new FloatWin(q.scene?.kind === 'pump' ? '場景：抽水泵與水塔' : q.scene?.kind === 'sump' ? '場景：污排水泵與污水池' : q.scene?.kind === 'press' ? '場景：沖床機與直流煞車' : '場景：電動機');
 scene.onFloat = () => sceneWin.toggle(scene.root);
 hud.mountTop('sim', scene.root);
 

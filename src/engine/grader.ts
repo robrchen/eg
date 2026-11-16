@@ -74,7 +74,7 @@ export function structuralChecks(q: QuestionDef, wires: Wire[]): { major: Findin
     for (const w of wires) uf.union(w.a, w.b);
     for (const p of q.passThrough) uf.union(p.a, p.b);
     for (const d of q.devices) {
-      if (d.kind === 'GBAR' || d.kind === 'EBAR' || d.kind === 'TB4M' || d.kind === 'ELEC') continue;
+      if (d.kind === 'GBAR' || d.kind === 'EBAR' || d.kind === 'TB4M' || d.kind === 'TB4W' || d.kind === 'ELEC') continue;
       for (const t of defOf(d.kind).terminals) {
         if (t.role !== 'ground') continue;
         const tid = `${d.id}.${t.id}`;
@@ -111,7 +111,9 @@ function termClass(q: QuestionDef, tid: string): string | null {
   if (!td) return null;
   if (inst.kind === 'TB16' || inst.kind === 'TBM4' || inst.kind === 'TBM3' || inst.kind === 'TB8' || inst.kind === 'TB12') return null; // 端子台是透明的
   if (inst.kind === 'GBAR' || inst.kind === 'EBAR') return `${d}:gnd`;   // 同一塊銅排，接哪顆螺絲都一樣
-  if (inst.kind === 'MC') return `${d}:${td.role}`;         // a/b/coil，左右上下可互換
+  if (inst.kind === 'MC' || inst.kind === 'MCP') return `${d}:${td.role}`;         // a/b/coil（與可接線的主接點），左右上下可互換
+  if (inst.kind === 'CNT' && (t === 'AC1' || t === 'AC2')) return `${d}:pwr`;
+  if (inst.kind === 'TB4W' && (t === 'U' || t === 'W')) return `${d}:brake`;       // 直流煞車兩條線接 U、W 哪一邊都可以
   if (inst.kind === 'PB') return `${d}:${td.role}`;
   if (inst.kind === 'PL' || inst.kind === 'BZ') return `${d}:load`;
   if ((inst.kind === 'TR' || inst.kind === 'TRF' || inst.kind === 'RY' || inst.kind === 'MR') && (t === '2' || t === '7')) return `${d}:pwr`;

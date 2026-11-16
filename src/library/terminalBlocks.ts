@@ -91,3 +91,16 @@ export const TB4M: DeviceDef = {
   terminals: ['U', 'V', 'W', 'G'].map((n, i) => ({ ...M(n, 14 + i * 24, 10), ...(n === 'G' ? { role: 'ground' as const } : {}) })),
   elements: [],
 };
+
+/**
+ * 4P 主電路端子台，上排 U V W 可由考生接線（第五題 TB2：直流煞車從這裡接進電動機），G 仍為已配妥的接地。
+ * U-W 之間掛一個「煞車繞組」元件：兩端接到直流 +／− 就算煞車中（主電路其餘部分不模擬）。
+ */
+export const TB4W: DeviceDef = {
+  kind: 'TB4W', w: 100, h: 40,
+  terminals: ['U', 'V', 'W', 'G'].map((n, i) => n === 'G'
+    ? { ...M(n, 14 + i * 24, 10), role: 'ground' as const }
+    : T(n, 'mainw', 14 + i * 24, 10, '電動機 ' + n)),
+  elements: [{ kind: 'coil', t: ['U', 'W'], name: 'brake' }],
+  card: { w: 100, h: 40, pos: { U: [14, 20], V: [38, 20], W: [62, 20], G: [86, 20] } },
+};

@@ -83,6 +83,8 @@ export function symbolSvg(s: SchSym, color?: string): string {
       const k = s.left ? 1 : -1;   // 旋鈕畫在標籤的另一側
       return lead() + plates + (s.kind === 'sw-nc' ? slash : '') + `<circle cx="${17 * k}" cy="0" r="3.6" class="coil"/><path d="M${17 * k},-3.6 V-9 M${13 * k},0 H${10 * k}" class="sw"/>` + side();
     }
+    // 限制開關 a 接點：接點旁畫柱塞（小方塊＋推桿）
+    case 'ls-no': return lead() + plates + `<rect x="${s.left ? 11 : -19}" y="-4" width="8" height="8" class="coil"/><path d="M${s.left ? 11 : -11},0 H${s.left ? 8 : -8}" class="sw"/>` + side();
     // 浮球開關 a 接點：接點旁畫浮球
     case 'fs': return lead() + plates + `<circle cx="-13" cy="0" r="4" class="coil"/><path d="M-13,-4 V-12 M-10,-3 L-4,-5" class="sw"/>` + side();
     // 液面控制器輸出接點：接點旁加「水位」記號（三橫線）
@@ -283,7 +285,7 @@ export class SchematicWindow {
     if (l && this.isOpen) this.paintLive();
   }
   private clearLive(): void {
-    for (const w of this.wireEls) w.e.classList.remove('lv-A', 'lv-B', 'lv-C', 'lv-half', 'lv-dead');
+    for (const w of this.wireEls) w.e.classList.remove('lv-A', 'lv-B', 'lv-C', 'lv-P', 'lv-N', 'lv-D', 'lv-half', 'lv-dead');
     for (const { g } of this.symEls) g.classList.remove('lv-closed', 'lv-on', 'lv-a', 'lv-open');
   }
   private paintLive(): void {
@@ -295,7 +297,7 @@ export class SchematicWindow {
       const ps = phases.get(w.net) ?? [];
       const on = [...new Set(ps.filter((x): x is string => !!x))];
       const ph = on.length === 1 ? on[0] : null;
-      for (const k of ['A', 'B', 'C']) w.e.classList.toggle('lv-' + k, ph === k);
+      for (const k of ['A', 'B', 'C', 'P', 'N', 'D']) w.e.classList.toggle('lv-' + k, ph === k);
       w.e.classList.toggle('lv-half', !!ph && ps.some(x => !x));
       w.e.classList.toggle('lv-dead', !ph);
     }

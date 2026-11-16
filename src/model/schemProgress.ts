@@ -45,6 +45,9 @@ export function automorphisms(def: DeviceDef): Auto[] {
   const hit = autoCache.get(def.kind);
   if (hit) return hit;
   const els = def.elements;
+  // 主接點（mainw 端子）與輔助接點功能上都是 a 接點，但容量不同，不能互換
+  const isMain = (e: ElementDef) => e.t.some(t => def.terminals.find(x => x.id === t)?.role === 'mainw');
+  const sg = (e: ElementDef) => sigOf(e) + (isMain(e) ? ':main' : '');
   const parent = els.map((_, i) => i);
   const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
   for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++)
@@ -55,10 +58,10 @@ export function automorphisms(def: DeviceDef): Auto[] {
   const groups = new Map<number, number[]>();
   els.forEach((_, i) => groups.set(find(i), [...(groups.get(find(i)) ?? []), i]));
   const clusters: Cluster[] = [...groups.values()].map(idx => {
-    const sorted = [...idx].sort((a, b) => sigOf(els[a]).localeCompare(sigOf(els[b])) || a - b);
+    const sorted = [...idx].sort((a, b) => sg(els[a]).localeCompare(sg(els[b])) || a - b);
     const order: string[] = [];
     for (const i of sorted) for (const t of [...els[i].t].sort((a, b) => (use.get(b)! - use.get(a)!))) if (!order.includes(t)) order.push(t);
-    return { order, single: sorted.length === 1, sig: sorted.map(i => sigOf(els[i])).join('|') + '#' + order.map(t => use.get(t)).join('') };
+    return { order, single: sorted.length === 1, sig: sorted.map(i => sg(els[i])).join('|') + '#' + order.map(t => use.get(t)).join('') };
   });
   const classes = new Map<string, Cluster[]>();
   for (const c of clusters) classes.set(c.sig, [...(classes.get(c.sig) ?? []), c]);
@@ -75,7 +78,7 @@ export function automorphisms(def: DeviceDef): Auto[] {
   }
   // 兩端對調：參考端子 a、b 的落點互換
   const singles = clusters.filter(c => c.single);
-  if (autos.length * 2 ** singles.length <= 1024) {
+  if (autos.length * 2 ** singles.length <= 8192) {
     for (const c of singles) {
       const [a, b] = c.order;
       autos = autos.flatMap(m => { const f = new Map(m); f.set(a, m.get(b)!); f.set(b, m.get(a)!); return [m, f]; });

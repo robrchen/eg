@@ -11,6 +11,7 @@ import { drawTB1, drawTB2, drawTB16, drawTBM, drawGroundBar } from './terminalBl
 import { rect, text } from './svg';
 import { drawRelay8 } from './relay8';
 import { drawLC, drawLC2, drawElectrode, drawFloat } from './levelCtrl';
+import { drawTrRec, drawCounter, drawLS } from './press';
 
 export type { ArtCtx, ArtFn } from './types';
 export { buildDefs } from './defs';
@@ -31,6 +32,7 @@ const ART: Record<DeviceKind, ArtFn> = {
   RY: drawRelay8, MR: drawRelay8,
   LC: drawLC, ELEC: drawElectrode, FS: drawFloat,
   LC2: drawLC2, BS: drawFloat, TB12: drawTBM,
+  MCP: drawMC, TRREC: drawTrRec, CNT: drawCounter, LS: drawLS, TB4W: drawTB2,
 };
 
 /** 沒有專屬外觀的器具：一塊有名字的板子 */

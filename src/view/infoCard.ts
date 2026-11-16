@@ -132,6 +132,11 @@ export class InfoCard {
     if (d.kind === 'MR') this.root.appendChild(h('div', 'card-note', '棘輪電驛（2c，8 腳底座）：線圈每得電一次接點翻轉一次並保持。1 共用／3 b（初始，第 1 台）／4 a（翻轉後，第 2 台）；8 共用／6 b／5 a。'));
     if (d.kind === 'LC') this.root.appendChild(h('div', 'card-note', '61F-G：S0-S2 電源；Tc 共用，Ta 於水到 E1 時閉合、降到 E2 以下才打開；E3 共用電極需接地。本體引線已配至 TB7，請在 TB7 接線。'));
     if (d.kind === 'THRY2') this.root.appendChild(h('div', 'card-note', '電磁開關附的積熱電驛：95(c) 共用、96(b) 常閉接線圈回路、98(a) 常開接蜂鳴器，直接在本體螺絲接線。'));
+    if (d.kind === 'MCP') this.root.appendChild(h('div', 'card-note', '同電磁接觸器，但三個主接點（1-2、3-4、5-6）由考生配線：一個串在變壓器電源側（3.5mm² 黑），兩個把整流器的直流送到電動機（3.5mm² 藍）。三個主接點等效。'));
+    if (d.kind === 'TRREC') this.root.appendChild(h('div', 'card-note', '變壓器 220V/24V＋橋式整流器：一次側引接至 TB6、直流輸出引接至 TB5，請在 TB6／TB5 接線。固定在底板，視為已接地。'));
+    if (d.kind === 'CNT') this.root.appendChild(h('div', 'card-note', '計數器：AC 接電源；+12V 經 LS 接到 CNT（計數）、經限時電驛接點接到 RST（復歸）；計到設定值 c-a 閉合。8 條引線引接至 8P 小 TB，請在小 TB 接線；順序以崗位參考圖為準。'));
+    if (d.kind === 'LS') this.root.appendChild(h('div', 'card-note', '柱塞型限制開關：c 共用、a 壓下時閉、b 壓下時開，引接至 3P 小 TB。通電測試按住＝壓下。'));
+    if (d.kind === 'TB4W') this.root.appendChild(h('div', 'card-note', '電動機端子台：直流煞車的兩條線接到 U、W（哪一條接哪一邊都可以）。G 為電動機外殼接地，已配妥。'));
     if (d.kind === 'LC2') this.root.appendChild(h('div', 'card-note', '61F-G2（雙用型）：S0-S2 電源；U1（Tc1／Ta1／Tb1）在 E1 與 E3 相通時動作，U2（Tc2／Ta2）在 E4 與 E3 相通（異常水位）時動作；E3 需接地。本體引線已配至 TB5，請在 TB5 接線。'));
     if (d.kind === 'BS') this.root.appendChild(h('div', 'card-note', '水銀浮球開關（仰角式 1a）：浮起到向上仰角時閉合，落到向下仰角才打開。兩條引線不分極性，已配至 TB7：一條接 E3、另一條接 E1（BS1）或 E4（BS2）。通電測試可點浮球用手抬起／放下。'));
     if (d.kind === 'COS') this.root.appendChild(h('div', 'card-note', '二段式切換開關：M 接點（手動，b）與 A 接點（自動，a）各自兩端引接到 4P 小 TB（M M A A）；電路圖上的共用點要自己從 M 跨接到 A。'));

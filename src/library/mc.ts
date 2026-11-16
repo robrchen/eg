@@ -45,3 +45,25 @@ export const MC: DeviceDef = {
     'a右上': [108, 30], 'b右上': [108, 50], 'b右下': [108, 70], 'a右下': [108, 90],
   } },
 };
+
+/**
+ * 電磁接觸器，主接點由考生配線（第五題 MCB：直流煞車）：外觀、線圈、輔助接點同 MC，
+ * 三個主接點（R-U、S-V、T-W）可接線並參與模擬——一個接變壓器電源側、兩個接整流器直流輸出到電動機。
+ * 三個主接點彼此等效，用哪一個接哪一段都可以。
+ */
+const POLE = (id: string, x: number, y: number, sub: string): TerminalDef => ({ ...T(id, 'mainw', x, y, sub) });
+export const MCP: DeviceDef = {
+  ...MC,
+  kind: 'MCP',
+  terminals: [
+    POLE('R', 38, 15, '1/L1'), POLE('S', 54, 15, '3/L2'), POLE('T', 70, 15, '5/L3'),
+    POLE('U', 38, 81, '2/T1'), POLE('V', 54, 81, '4/T2'), POLE('W', 70, 81, '6/T3'),
+    ...MC.terminals.filter(t => t.role !== 'main'),
+  ],
+  elements: [
+    ...MC.elements,
+    { kind: 'contact', t: ['R', 'U'], type: 'a', driver: 'coil', name: '主接點 1-2' },
+    { kind: 'contact', t: ['S', 'V'], type: 'a', driver: 'coil', name: '主接點 3-4' },
+    { kind: 'contact', t: ['T', 'W'], type: 'a', driver: 'coil', name: '主接點 5-6' },
+  ],
+};

@@ -175,8 +175,14 @@ button { font-family: inherit; }
 .wire.live-A { stroke: #d62828; filter: drop-shadow(0 0 1.2px #ff6b6b); }
 .wire.live-B { stroke: #f4f4f2; filter: drop-shadow(0 0 .6px #222) drop-shadow(0 0 .6px #222); }
 .wire.live-C { stroke: #1d1d1d; filter: drop-shadow(0 0 1px #fff); }
+.wire.live-P { stroke: #2f6fde; filter: drop-shadow(0 0 1.4px #7fb0ff); }
+.wire.live-N { stroke: #1e3f8f; filter: drop-shadow(0 0 1.2px #7fb0ff); }
+.wire.live-D { stroke: #e09a00; filter: drop-shadow(0 0 1.2px #ffd27a); }
 .wire.draw { transition: stroke-dashoffset .35s ease-out; }
 .wire-hit { fill: none; stroke: transparent; stroke-width: 10; cursor: pointer; }
+/* 考生要配的主電路線（第五題）：直流煞車 3.5mm² 藍、變壓器電源側 3.5mm² 黑 */
+.wire.pw-dc:not(.hover):not(.sel) { stroke: #2f6fde; stroke-width: 3.6; }
+.wire.pw-ac:not(.hover):not(.sel) { stroke: #23262b; stroke-width: 3.6; }
 .prewire { fill: none; stroke: #8a8f98; stroke-width: 1; stroke-dasharray: 2 1.5; pointer-events: none; }
 /* 燈／按鈕／BZ 到小 TB 的考場引接：一條短纜 */
 .prewire.cable { stroke: #6f757e; stroke-width: 2.2; stroke-dasharray: none; stroke-linejoin: round; opacity: .7; }
@@ -875,6 +881,23 @@ body.drilling #app { visibility: hidden; }
 .ss-ball { cursor: pointer; transition: cy .3s; }
 .ss-ball.up { fill: #4dff9a; }
 .ss-cable { stroke: #9aa5b1; stroke-width: 1.2; stroke-linecap: round; }
+/* 第五題器具：計數器、限制開關 */
+.device .cnt-window { fill: #0d1512; stroke: #2a2f36; stroke-width: .5; }
+.device .cnt-digits { fill: #ff5a3c; font-family: 'Consolas', 'Menlo', monospace; font-weight: 700; text-anchor: middle; }
+.device .cnt-set { fill: #9fe0a8; font-family: 'Consolas', 'Menlo', monospace; font-weight: 700; }
+.device .pb-cap.ls-plunger, .device .pb-cap.ls-plunger.pressed { transform-box: fill-box; transform-origin: center; transition: transform .08s ease-out; filter: none; }
+.device .pb-cap.ls-plunger.pressed, .device .pb-cap.ls-plunger.down { transform: translateY(3.2px); }
+/* 沖床機場景（第五題） */
+.pr-belt { fill: none; stroke: #4a5059; stroke-width: 3; stroke-linecap: round; }
+.pr-dc { fill: none; stroke: #3a4b6b; stroke-width: 4; stroke-linecap: round; }
+.pr-dc-flow { fill: none; stroke: #7fb0ff; stroke-width: 2.2; stroke-dasharray: 4 7; opacity: 0; }
+.pr-dc-flow.on { opacity: 1; animation: spflow .6s linear infinite; }
+.pr-ram { transition: transform .12s ease-in; }
+.pr-ram.down { transform: translateY(44px); }
+.pr-ls-cap { fill: #c9d1da; stroke: #2c3137; stroke-width: .8; transition: transform .12s ease-in; }
+.pr-ls-cap.down { transform: translateY(4px); fill: #4dff9a; }
+.pr-ls-rod { fill: none; stroke: #9aa3ad; stroke-width: 2; }
+.pr-count { fill: #ff7a5c; font-family: 'Consolas', 'Menlo', monospace; font-weight: 700; text-anchor: middle; }
 
 /* ---------- 拉線中：磁吸 ---------- */
 .snap-ring { fill: rgba(77,255,154,.14); stroke: #4dff9a; stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; filter: drop-shadow(0 0 2px rgba(77,255,154,.8)); }
@@ -922,6 +945,9 @@ body.drilling #app { visibility: hidden; }
 .schem.live .sch-w.ctl.lv-A { stroke: #d62828; stroke-width: 2.8; }
 .schem.live .sch-w.ctl.lv-B { stroke: #8a8f98; stroke-width: 2.8; }
 .schem.live .sch-w.ctl.lv-C { stroke: #111; stroke-width: 2.8; }
+.schem.live .sch-w.ctl.lv-P { stroke: #2f6fde; stroke-width: 2.8; }
+.schem.live .sch-w.ctl.lv-N { stroke: #1e3f8f; stroke-width: 2.8; }
+.schem.live .sch-w.ctl.lv-D { stroke: #e09a00; stroke-width: 2.8; }
 .schem.live .sch-w.ctl.lv-half { stroke-dasharray: 6 3; }
 .schem.live .sym.lv-closed .plate, .schem.live .sym.lv-closed .sw { stroke: #109748; }
 .schem.live .sym.lv-closed .sym-hit { fill: rgba(16,151,72,.13); }

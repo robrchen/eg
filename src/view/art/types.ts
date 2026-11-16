@@ -14,6 +14,8 @@ export interface ArtCtx {
   bodyCls: string;
   /** 小端子台上沒有引接到器具的空位（不畫） */
   spares: Set<string>;
+  /** 引接端子台上下顛倒（考生接線那排在上、引接那排在下） */
+  flip?: boolean;
   /** 登記「考場引接線」要接到的點（器具內座標），例如小 TB 上排螺絲 */
   anchor(tid: string, x: number, y: number): void;
 }

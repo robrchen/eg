@@ -4,29 +4,31 @@
  * 考場實物不同時只改這裡。
  */
 import type { DeviceDef, DeviceInstance, DeviceKind, PanelId, TerminalDef } from '../model/types';
-import { MC } from './mc';
+import { MC, MCP } from './mc';
 import { TR_YD, TR_OFF } from './timer';
 import { KR } from './keepRelay';
 import { THRY, THRY2 } from './thry';
 import { PB, PL, BZ, COS } from './operator';
-import { DF, NFB } from './power';
-import { TB1, TB2, TB16, TBM4, TBM3, GBAR, EBAR, TB8, TB4M, TB12 } from './terminalBlocks';
+import { DF, NFB, TRREC } from './power';
+import { CNT, LS } from './press';
+import { TB1, TB2, TB16, TBM4, TBM3, GBAR, EBAR, TB8, TB4M, TB12, TB4W } from './terminalBlocks';
 import { RY, MR } from './relay8';
 import { LC, ELEC, FS, LC2, BS } from './levelCtrl';
 
-export const LIBRARY: Record<DeviceKind, DeviceDef> = { MC, TR: TR_YD, TRF: TR_OFF, KR, THRY, PB, PL, BZ, DF, NFB, TB1, TB2, TB16, TBM4, TBM3, GBAR, EBAR, RY, MR, LC, ELEC, FS, COS, THRY2, TB8, TB4M, LC2, BS, TB12 };
+export const LIBRARY: Record<DeviceKind, DeviceDef> = { MC, TR: TR_YD, TRF: TR_OFF, KR, THRY, PB, PL, BZ, DF, NFB, TB1, TB2, TB16, TBM4, TBM3, GBAR, EBAR, RY, MR, LC, ELEC, FS, COS, THRY2, TB8, TB4M, LC2, BS, TB12, MCP, TRREC, CNT, LS, TB4W };
 
 /** 相容舊名稱 */
 export const DEVICE_DEFS = LIBRARY;
 export function defOf(kind: DeviceKind): DeviceDef { return LIBRARY[kind]; }
 
 export const KIND_NAME: Record<DeviceKind, string> = {
-  MC: '電磁接觸器 2a2b', TR: 'Y-Δ 限時電驛（8-pin 底座）', TRF: '斷電延遲限時電驛 1c（8-pin 底座）', KR: '保持電驛 2c（11-pin 底座）', THRY: '積熱電驛 1c', PB: '按鈕開關 1a1b', PL: '指示燈',
+  MC: '電磁接觸器 2a2b', TR: '通電延遲限時電驛 1c（8-pin 底座）', TRF: '斷電延遲限時電驛 1c（8-pin 底座）', KR: '保持電驛 2c（11-pin 底座）', THRY: '積熱電驛 1c', PB: '按鈕開關 1a1b', PL: '指示燈',
   BZ: '蜂鳴器', DF: '栓型保險絲', NFB: '無熔線開關', TB1: '電源端子台 3P', TB2: '端子台 8P（主電路）',
   TB16: '端子台 16P', TBM4: '引接端子台 4P（無編號）', TBM3: '引接端子台 3P（無編號）', GBAR: '接地線端子板 G', EBAR: '接地極端子板 E',
   RY: '輔助電驛 2c（8-pin 底座）', MR: '棘輪電驛 2c（8-pin 底座）', LC: '液面控制器 61F-G', ELEC: '電極棒（屋頂水塔）', FS: '浮球開關 1a1b（給水源）',
   COS: '切換開關 二段式 1a1b', THRY2: '積熱電驛 1c（電磁開關附、二加熱子）', TB8: '引接端子台 8P（無編號）', TB4M: '端子台 4P（主電路）',
   LC2: '液面控制器 61F-G2（雙用型）', BS: '水銀浮球開關 1a（污水池）', TB12: '引接端子台 12P（無編號）',
+  MCP: '電磁接觸器 2a2b（主接點由考生配線）', TRREC: '變壓器＋橋式整流器', CNT: '計數器（外部復歸、1c）', LS: '限制開關 1a1b（柱塞型）', TB4W: '端子台 4P（主電路，可接直流煞車）',
 };
 
 /** 材料表規格（第二站各題相同的預設；MC 容量、EMS 等在題目檔用 spec 覆寫） */
@@ -39,6 +41,8 @@ export const KIND_SPEC: Partial<Record<DeviceKind, string>> = {
   RY: 'AC 220V, 5A, 2c, 附底座', MR: 'AC 220V, 5A, 2c, 附底座', LC: 'AC 220V, 單用型, 附電極棒', ELEC: '電極棒 3 支（附於 61F-G）', FS: '110–220V 1HP, 1a1b, 雙球式',
   COS: '30mmφ, 1a1b, 600V, 非復歸型, 二段式', THRY2: '15A 可調型, 二加熱子（電磁開關附）', TB8: '8P, 600V, 20A', TB4M: '4P, 600V, 30A',
   LC2: 'AC 220V, 雙用型, 附電極棒', BS: '600V, 1a, 仰角式（污排水專用）', TB12: '12P, 600V, 20A',
+  MCP: 'AC 220V, coil 220V, 3P, 輔助接點 2a2b', TRREC: '變壓器 AC 220V/24V 300VA；橋式整流器 10A 100V', CNT: 'AC 220V, 30CPS, 外部復歸, 控制接點 1c',
+  LS: '1a1b, 10A, 250V, 柱塞型', TB4W: '4P, 600V, 20A',
 };
 /**
  * 接地端子（G、E、61F-G 的 E3、電極棒 E3）：只能與接地端子相接，導線自動畫成綠色接地線。
@@ -77,6 +81,19 @@ export function isFloatLead(ctx: GroundCtx, tid: string): boolean {
 export const groundOk = (ctx: GroundCtx, a: string, b: string): boolean =>
   isGroundTerm(ctx, a) === isGroundTerm(ctx, b) || isFloatLead(ctx, a) || isFloatLead(ctx, b);
 
+/**
+ * 這條導線是不是考生要配的主電路線：dc＝直流煞車主電路（3.5mm² 藍）、ac＝變壓器電源側（3.5mm² 黑）；一般控制線回 null。
+ * 看兩端所在器具的 wireClass；都沒標但有一端是主接點（mainw）就算電源側。
+ */
+export function powerWireClass(devices: DeviceInstance[], w: { a: string; b: string }): 'dc' | 'ac' | null {
+  const inst = (t: string) => devices.find(x => x.id === t.slice(0, t.lastIndexOf('.')));
+  const role = (t: string) => { const d = inst(t); return d ? LIBRARY[d.kind].terminals.find(x => x.id === t.slice(t.lastIndexOf('.') + 1))?.role : undefined; };
+  const ca = inst(w.a)?.wireClass, cb = inst(w.b)?.wireClass;
+  if (ca === 'dc' || cb === 'dc') return 'dc';
+  if (ca === 'ac' || cb === 'ac') return 'ac';
+  return role(w.a) === 'mainw' || role(w.b) === 'mainw' ? 'ac' : null;
+}
+
 export const specOf = (d: DeviceInstance): string | undefined => d.spec ?? KIND_SPEC[d.kind];
 
 /** 器具庫瀏覽用的說明（實物依據） */
@@ -109,23 +126,30 @@ export const KIND_NOTE: Partial<Record<DeviceKind, string>> = {
   BS: '污排水專用水銀浮球開關（仰角式 1a）：浮球被水抬到向上仰角時接點閉合，退到向下仰角才打開。兩條引線不分極性，已配至 TB7。通電測試可點浮球手動抬起／放下。',
   COS: '二段式切換開關（講義實物）：M 接點（b）與 A 接點（a）各自兩端引接到 4P 小 TB（M M A A），共用點要自己跨接。',
   TB12: '12P 引接端子台，無編號：上排已由 61F-G2 引接，下排給考生。滑鼠停在端子上可看到它引接自哪個端子。',
+  MCP: '同電磁接觸器，但三個主接點（1-2、3-4、5-6）要由考生配線：一個串在變壓器電源側，兩個把整流器的直流送到電動機。三個主接點等效，可任意選用。',
+  TRREC: '變壓器 220V/24V 與橋式整流器做成一組，固定在底板（視為已接地）。一次側引接至 TB6，直流輸出引接至 TB5；一次側有電才有直流。',
+  CNT: '計數器：AC 電源；+12V 經限制開關接到 COUNT IN 計數，經限時電驛接點接到 RESET IN 復歸；計到設定值輸出接點 c-a 閉合。8 條引線已引接至 8P 小 TB，順序以崗位參考圖為準。',
+  LS: '柱塞型限制開關：c 共用、a 壓下時閉、b 壓下時開，引接至 3P 小 TB。通電測試按住＝壓下。',
+  TB4W: '電動機端子台：U V W 引出到電動機，上排可接直流煞車的兩條線（接 U、W）；G 為電動機外殼接地（已配妥）。',
 };
 
 /** 電工法規三相色：R 紅、S 白、T 黑 */
 export const PHASE_COLOR: Record<'R' | 'S' | 'T', string> = { R: '#d62828', S: '#f4f4f2', T: '#1d1d1d' };
 /** 模擬器內部相別 A/B/C 對應 R/S/T */
 export const PHASE_NAME: Record<string, 'R' | 'S' | 'T'> = { A: 'R', B: 'S', C: 'T' };
+/** 帶電說明：三相標相別；P／N 為整流器直流 +／−、D 為計數器 +12V（模擬器的假想相） */
+export const phaseLabel = (ph: string): string => ph === 'P' ? '直流 24V（+）' : ph === 'N' ? '直流 0V（−）' : ph === 'D' ? '直流 +12V' : `${PHASE_NAME[ph] ?? ph} 相`;
 export const ROLE_COLOR: Record<TerminalDef['role'], string> = {
   coil: '#e05a7a', a: '#3aa0ff', b: '#ff9f2e', common: '#b47cff', power: '#e05a7a',
-  load: '#42c48a', fuse: '#c9b458', source: '#ff5c5c', tb: '#9aa5b1', main: '#6b7078', ground: '#2f9e44',
+  load: '#42c48a', fuse: '#c9b458', source: '#ff5c5c', tb: '#9aa5b1', main: '#6b7078', ground: '#2f9e44', mainw: '#3d7be0', dc: '#3d7be0',
 };
 
 export const ROLE_NAME: Record<TerminalDef['role'], string> = {
   coil: '線圈', a: 'a 接點（常開）', b: 'b 接點（常閉）', common: '共用點', power: '電驛電源',
-  load: '負載', fuse: '保險絲', source: '電源', tb: '端子台', main: '主電路（已配妥）', ground: '接地（8mm² 綠線）',
+  load: '負載', fuse: '保險絲', source: '電源', tb: '端子台', main: '主電路（已配妥）', ground: '接地（8mm² 綠線）', mainw: '主電路（由考生配線，3.5mm²）', dc: '直流輸出',
 };
 
-export interface PlaceOpts { label?: string; desc?: string; color?: string; display?: boolean; w?: number; h?: number; latch?: boolean; timerSec?: number; spec?: string; levelOn?: number; levelOff?: number }
+export interface PlaceOpts { label?: string; desc?: string; color?: string; display?: boolean; w?: number; h?: number; latch?: boolean; timerSec?: number; spec?: string; levelOn?: number; levelOff?: number; preset?: number; wireClass?: 'dc' | 'ac'; flip?: boolean }
 
 /** 把器具庫中的器具放到圖紙上（座標 mm，左上角） */
 export function place(kind: DeviceKind, id: string, panel: PanelId, x: number, y: number, opts: PlaceOpts = {}): DeviceInstance {

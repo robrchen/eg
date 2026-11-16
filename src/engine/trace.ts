@@ -84,10 +84,10 @@ export function buildRoles(q: QuestionDef, wires: Wire[]): Roles {
     if (new Set(cut.map(l => l.dev)).size * 2 >= loadDevCount) { roles.set(x.key, '→ 整個控制回路'); continue; }
     const all = sides.flatMap(tid => inNet(st, tid));
     const own = all.some(l => l.coil && l.dev === x.d);
-    const other = [...new Set(all.filter(l => l.coil && l.dev !== x.d && l.dev.kind === 'MC').map(l => l.dev.label ?? l.dev.id))];
+    const other = [...new Set(all.filter(l => l.coil && l.dev !== x.d && (l.dev.kind === 'MC' || l.dev.kind === 'MCP')).map(l => l.dev.label ?? l.dev.id))];
     const drv = x.e.driver;
-    if (x.d.kind === 'MC' && x.e.type === 'a' && drv === 'coil' && own) { roles.set(x.key, '自保'); continue; }
-    if (x.d.kind === 'MC' && x.e.type === 'b' && drv === 'coil' && other.length) { roles.set(x.key, `互鎖 ${other.join('、')}`); continue; }
+    if ((x.d.kind === 'MC' || x.d.kind === 'MCP') && x.e.type === 'a' && drv === 'coil' && own) { roles.set(x.key, '自保'); continue; }
+    if ((x.d.kind === 'MC' || x.d.kind === 'MCP') && x.e.type === 'b' && drv === 'coil' && other.length) { roles.set(x.key, `互鎖 ${other.join('、')}`); continue; }
     // 靜態沒接到負載（下游還隔著 a 接點）→ 改看全閉網路的下游；再沒有就列出下游經過哪些器具的接點（例：→ FWD、REV）
     let hit = all;
     if (!hit.some(l => l.dev !== x.d)) hit = x.t.filter(tid => !(shared(tid) && !x.t.every(shared)) && !all2.power.has(all2.uf.find(tid))).flatMap(tid => inNet(all2, tid));
@@ -148,6 +148,7 @@ export function groupStages(events: SimEvent[], q: QuestionDef, roles: Roles, wi
         : action.action === 'switch' ? (inst?.kind === 'COS' ? `${n} 切到${action.on ? '自動 A' : '手動 M'}`
           : inst?.kind === 'BS' ? `${n} 浮球${action.on ? '抬起（仰角向上）' : '放下（仰角向下）'}`
           : `${n} 浮球${action.on ? '浮起（給水源有水）' : '落下（給水源無水）'}`) + (ph ? `：${ph}` : '')
+        : action.action === 'press' && inst?.kind === 'LS' ? `${n} 被壓下（沖壓一次）${ph ? `：${ph}` : ''}`
         : action.action === 'press' ? (inst?.latch && !action.on ? `解除 ${n}（再按一下）` : `按下 ${n}${inst?.latch ? '（自鎖）' : ''}`) + (ph ? `：${ph}` : '')
         : action.action === 'release' ? `放開 ${n}${ph ? `：${ph}` : ''}`
         : action.action === 'trip' ? `${n} 跳脫（過載）${ph ? `：${ph}` : ''}`
@@ -179,7 +180,7 @@ function describe(d: DeviceInstance, cs: ContactEv[], ps: PowerEv[], ds: DeviceE
   const tail = ph ? `：${ph}` : '';
   const line = (text: string, act?: 'on' | 'off'): StageLine => ({ dev: d.id, text, marks: [], keys: [], act });
   switch (d.kind) {
-    case 'MC':
+    case 'MC': case 'MCP':
       if (coil?.on) return line(`${n} 線圈得電 → 動作${tail}`, 'on');
       if (coil) return line(`${n} 線圈失電 → 復歸${tail}`, 'off');
       break;
@@ -229,6 +230,26 @@ function describe(d: DeviceInstance, cs: ContactEv[], ps: PowerEv[], ds: DeviceE
       if (coil?.on) return line(`${n} 電源得電（等待水位）`, 'on');
       if (coil) return line(`${n} 電源失電${tail}`, 'off');
       break;
+    case 'TRREC':
+      if (coil?.on) return line(`${n} 變壓器一次側得電 → 整流器送出直流 24V`, 'on');
+      if (coil) return line(`${n} 變壓器失電，直流輸出消失`, 'off');
+      break;
+    case 'TB4W': {
+      const b = ps.find(x => x.name === 'brake');
+      if (b) return line(b.on ? '電動機 U-W 通入直流 → 直流煞車中' : '電動機直流煞車結束', b.on ? 'on' : 'off');
+      break;
+    }
+    case 'CNT': {
+      const parts: string[] = [];
+      const c = has('count');
+      if (c) parts.push(`計數 ${c.ms}`);
+      if (has('count-up')) parts.push(`計到設定值 ${has('count-up')!.ms} → 輸出接點動作`);
+      if (has('count-reset')) parts.push('RESET 輸入 → 歸零、輸出接點復歸');
+      if (parts.length) return line(`${n} ${parts.join('；')}${tail}`, has('count-up') ? 'on' : has('count-reset') ? 'off' : undefined);
+      if (coil?.on) return line(`${n} 電源得電，+12V 送出`, 'on');
+      if (coil) return line(`${n} 電源失電（計數歸零）${tail}`, 'off');
+      break;
+    }
     case 'LC2': {
       const parts: string[] = [];
       if (has('level-on')) parts.push('E1-E3 相通（高水位）→ U1 動作');

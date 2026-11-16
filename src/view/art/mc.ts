@@ -8,7 +8,7 @@ import { el, rect, text, bevel, hole, slits } from './svg';
  */
 export const drawMC: ArtFn = (g, d, c) => {
   const { w, h, def } = c;
-  const main = def.terminals.filter(t => t.role === 'main');
+  const main = def.terminals.filter(t => t.role === 'main' || t.role === 'mainw');
   const aux = def.terminals.filter(t => t.role === 'a' || t.role === 'b');
   const coil = def.terminals.filter(t => t.role === 'coil');
 

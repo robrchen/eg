@@ -14,7 +14,9 @@ export type TerminalRole =
   | 'source'  // 電源 (NFB 負載側、TB1)
   | 'tb'      // 端子台
   | 'ground'  // 設備接地（G 端子板、E 接地極）：只能與接地端子相接，導線自動變 8mm² 綠線
-  | 'main';   // 主電路端子（僅顯示，不可接）
+  | 'main'    // 主電路端子（僅顯示，不可接）
+  | 'mainw'   // 主電路端子，由考生配線（第五題：直流煞車主電路、變壓器電源側，3.5mm² 藍／黑線）
+  | 'dc';     // 直流輸出（整流器 +／−、計數器 +12V）
 
 export interface TerminalDef {
   id: string;        // 器具內唯一 id，例如 'a左上'、'A1'
@@ -63,7 +65,13 @@ export type DeviceKind =
   // 第四題起新增
   | 'LC2'     // 液面控制器 61F-G2（雙用型：U1 起停、U2 異常水位；引線已配至 TB5）
   | 'BS'      // 水銀浮球開關 1a（污水池，引線已配至 TB7）
-  | 'TB12';   // 12P 引接端子台（TB5：61F-G2 的引線）
+  | 'TB12'    // 12P 引接端子台（TB5：61F-G2 的引線）
+  // 第五題起新增
+  | 'MCP'     // 電磁接觸器，三個主接點由考生配線（MCB：直流煞車用）
+  | 'TRREC'   // 變壓器 220V/24V ＋ 橋式整流器（一次側引接至 TB6、直流輸出引接至 TB5）
+  | 'CNT'     // 計數器（AC 220V、外部復歸、控制接點 1c；8 條引線引接至 8P 小 TB）
+  | 'LS'      // 限制開關 1a1b（柱塞型；c a b 引接至 3P 小 TB，通電測試按住＝壓下）
+  | 'TB4W';   // 4P 主電路端子台，上排 U V W 可由考生接線（直流煞車接到電動機）
 
 export interface DeviceDef {
   kind: DeviceKind;
@@ -105,6 +113,12 @@ export interface DeviceInstance {
   /** 水銀浮球開關：水位升到 levelOn 浮起（閉合）、降到 levelOff 落下（打開），水位為 0～1 */
   levelOn?: number;
   levelOff?: number;
+  /** 計數器設定值（計到這個數輸出接點動作） */
+  preset?: number;
+  /** 接到這個器具的導線屬於哪一種主電路：dc＝直流煞車（藍）、ac＝變壓器電源側（黑） */
+  wireClass?: 'dc' | 'ac';
+  /** 引接端子台上下顛倒：考生接線那排在上、引接那排在下（引接來源在端子台下方時用） */
+  flip?: boolean;
 }
 
 export interface DuctRect { panel: PanelId; x: number; y: number; w: number; h: number }
@@ -172,6 +186,20 @@ export interface SumpScene {
   x?: string;               // 輔助電驛（異常水位）
 }
 
+/**
+ * 沖床機場景（第五題）：電動機帶動沖頭，每沖一次壓一下限制開關讓計數器加一；計到設定值停機並直流煞車。
+ */
+export interface PressScene {
+  kind: 'press';
+  mc: string;               // 運轉用接觸器
+  brake: string;            // 煞車用接觸器（MCB）
+  motor: string;            // 電動機端子台（上面有 brake 元件：U-W 通直流＝煞車中）
+  rec: string;              // 變壓器＋整流器
+  counter: string;          // 計數器
+  ls: string;               // 限制開關
+  thry: string;             // 積熱電驛
+}
+
 export interface QuestionDef {
   id: string;
   /** 存檔版本（預設 2）：題目的端子／引接改到舊存檔對不上時加 1，舊的接線進度就不再載入 */
@@ -189,7 +217,7 @@ export interface QuestionDef {
   /** 單線圖（重繪，符號腳位綁實體端子；見 model/schematic.ts） */
   schematic?: SchDiagram;
   /** 場景動畫：電動機（預設；器具 id 省略則依 MCF／MCR／MCS／MCD、TR｜TR1、THRY、EMS 猜）或抽水泵（第三題） */
-  scene?: MotorScene | PumpScene | SumpScene;
+  scene?: MotorScene | PumpScene | SumpScene | PressScene;
   /** TB1 位在主開關（NFB）的負載側（第四題：電源 → NFB3 → TB1 → NFB1／NFB2），NFB 沒投入時 TB1 沒電 */
   tb1AfterNfb?: boolean;
 }

@@ -11,6 +11,8 @@ export interface DevState {
   blown: boolean;      // D-F
   latched: boolean;    // KR 保持電驛：設定中（斷電仍保持）
   actuated2: boolean;  // 61F-G2 第二組電驛 U2（異常水位）
+  count: number;       // 計數器目前的計數值
+  edge: boolean;       // 計數器 COUNT IN 上一個 tick 的準位（抓上升緣用）
 }
 
 export interface ElementInst {
@@ -20,7 +22,8 @@ export interface ElementInst {
   t: [string, string]; // 全域端子 id
 }
 
-export type Phase = 'A' | 'B' | 'C';
+/** A／B／C 為三相；P／N 為整流器直流輸出的 +／−、D 為計數器的 +12V（直流沒有相別，用假想相讓同一套「跨兩相就得電」的判斷也適用） */
+export type Phase = 'A' | 'B' | 'C' | 'P' | 'N' | 'D';
 
 export interface SimOptions { timerSec?: number; tickMs?: number; trace?: boolean }
 
@@ -29,7 +32,8 @@ export type DeviceWhat = 'actuate' | 'release' | 'timer-start' | 'timer-done' | 
   | 'offdelay-start' | 'offdelay-done' | 'offdelay-cancel' | 'latch-set' | 'latch-reset' | 'blown'
   | 'ratchet'        // 棘輪電驛翻轉
   | 'level-on' | 'level-off'    // 液面控制器內部電驛動作／復歸
-  | 'level2-on' | 'level2-off'; // 61F-G2 第二組電驛（異常水位）動作／復歸
+  | 'level2-on' | 'level2-off'  // 61F-G2 第二組電驛（異常水位）動作／復歸
+  | 'count' | 'count-up' | 'count-reset';   // 計數器：計數加一（ms 欄放目前計數）、計到設定值、歸零
 export type ActionKind = 'nfb' | 'press' | 'release' | 'trip' | 'reset'
   | 'switch'   // 切換式器具（COS 手動／自動、FS 有水／無水）
   | 'level';   // 水塔水位改變（reason 為百分比）
@@ -66,6 +70,15 @@ export class Simulator {
   inflow = .03;
   /** 每台污水泵的排水量（每秒水位減量） */
   static readonly PUMP_OUT = .07;
+  /** 自動沖壓（第五題場景）：運轉用接觸器吸合時，每 STROKE_MS 壓一下限制開關 */
+  autoStroke = false;
+  static readonly STROKE_MS = 1000;
+  private strokeAcc = 0;
+  private strokeDown = -1;
+  /** 計數器設定值（通電測試中可改；沒改過就用題目裡器具的 preset） */
+  private presets = new Map<string, number>();
+  presetOf(d: DeviceInstance): number { return this.presets.get(d.id) ?? d.preset ?? 5; }
+  setPreset(device: string, n: number): void { this.presets.set(device, Math.max(1, Math.min(99, Math.round(n)))); }
   /** 上一 tick 各端子的 root 與 root 上的相別（供視圖顯示帶電） */
   lastUF: UnionFind | null = null;
   lastPhases = new Map<string, Set<Phase>>();
@@ -90,7 +103,7 @@ export class Simulator {
     this.trace = !!opts.trace;
     for (const d of q.devices) {
       // 浮球開關預設「給水源有水」（pressed＝浮起）
-      this.state.set(d.id, { actuated: false, timerMs: 0, timedOut: false, tripped: false, pressed: d.kind === 'FS', blown: false, latched: false, actuated2: false });
+      this.state.set(d.id, { actuated: false, timerMs: 0, timedOut: false, tripped: false, pressed: d.kind === 'FS', blown: false, latched: false, actuated2: false, count: 0, edge: false });
       for (const el of defOf(d.kind).elements) {
         const name = el.kind === 'contact' ? el.name : (el.kind === 'coil' && el.name) || el.kind;
         this.elements.push({ key: `${d.id}.${name}`, device: d, def: el, t: [`${d.id}.${el.t[0]}`, `${d.id}.${el.t[1]}`] });
@@ -100,7 +113,8 @@ export class Simulator {
   }
 
   reset(): void {
-    for (const [id, s] of this.state) Object.assign(s, { actuated: false, timerMs: 0, timedOut: false, tripped: false, pressed: this.q.devices.find(d => d.id === id)?.kind === 'FS', blown: false, latched: false, actuated2: false });
+    for (const [id, s] of this.state) Object.assign(s, { actuated: false, timerMs: 0, timedOut: false, tripped: false, pressed: this.q.devices.find(d => d.id === id)?.kind === 'FS', blown: false, latched: false, actuated2: false, count: 0, edge: false });
+    this.strokeAcc = 0; this.strokeDown = -1;
     this.nfbOn = false; this.shortCircuit = false; this.energized.clear(); this.elapsedMs = 0; this.level = 0;
     this.lastUF = null; this.lastPhases.clear();
     this.events = []; this.prevLive.clear(); this.pressTick.clear(); this.pendingRelease.clear(); this.transit.clear(); this.dirty = true;
@@ -233,6 +247,13 @@ export class Simulator {
     // TB1 平常在 NFB 電源側（永遠有電）；第四題的 TB1 在主開關 NFB3 負載側，沒投入就沒電
     const out: [string, Phase][] = this.q.tb1AfterNfb && !this.nfbOn ? [] : [['TB1.A', 'A'], ['TB1.B', 'B'], ['TB1.C', 'C']];
     if (this.nfbOn) out.push(['NFB.A', 'A'], ['NFB.B', 'B'], ['NFB.C', 'C']);
+    // 直流電源：整流器（變壓器一次側有電時）送出 +／−；計數器有電時送出 +12V
+    for (const d of this.q.devices) {
+      if (d.kind !== 'TRREC' && d.kind !== 'CNT') continue;
+      if (!this.state.get(d.id)!.actuated) continue;
+      if (d.kind === 'TRREC') out.push([`${d.id}.DC+`, 'P'], [`${d.id}.DC-`, 'N']);
+      else out.push([`${d.id}.V+`, 'D']);
+    }
     return out;
   }
 
@@ -288,7 +309,20 @@ export class Simulator {
     for (const d of this.q.devices) {
       const s = this.state.get(d.id)!;
       const coilOn = energized.has(`${d.id}.coil`);
-      if (d.kind === 'MC') s.actuated = coilOn;
+      if (d.kind === 'MC' || d.kind === 'MCP' || d.kind === 'TRREC') s.actuated = coilOn;
+      // 計數器：有電才動作；COUNT IN 接到 +12V 的那一刻加一，RESET IN 接到 +12V 就歸零；計到設定值輸出接點動作並保持到復歸
+      if (d.kind === 'CNT') {
+        const same = (a: string, b: string) => uf.same(`${d.id}.${a}`, `${d.id}.${b}`);
+        if (!coilOn) { s.count = 0; s.latched = false; s.edge = false; }
+        else {
+          const inp = same('V+', 'CNT');
+          if (same('V+', 'RST')) { s.count = 0; s.latched = false; }
+          else if (inp && !s.edge && !s.latched) s.count++;
+          s.edge = inp;
+          if (s.count >= this.presetOf(d)) s.latched = true;
+        }
+        s.actuated = coilOn;
+      }
       if (d.kind === 'TR') {
         s.actuated = coilOn;
         if (coilOn) { s.timerMs += dt; s.timedOut = s.timerMs >= this.timerOf(d); }
@@ -334,6 +368,21 @@ export class Simulator {
       this.userAction('release', dev, false, () => { s.pressed = false; });
     }
     this.pendingRelease.clear();
+    this.strokeTick(dt);
+  }
+
+  /** 自動沖壓：運轉中每 STROKE_MS 壓一下限制開關 0.2 秒（停機就不再壓；已壓下的照樣放開） */
+  private strokeTick(dt: number): void {
+    const sc = this.q.scene;
+    if (sc?.kind !== 'press') return;
+    if (this.strokeDown >= 0) {
+      this.strokeDown += dt;
+      if (this.strokeDown >= 200) { this.strokeDown = -1; this.press(sc.ls, false); }
+      return;
+    }
+    if (!this.autoStroke || !this.state.get(sc.mc)?.actuated) { this.strokeAcc = 0; return; }
+    this.strokeAcc += dt;
+    if (this.strokeAcc >= Simulator.STROKE_MS && !this.state.get(sc.ls)?.pressed) { this.strokeAcc = 0; this.strokeDown = 0; this.press(sc.ls, true); }
   }
 
   /** 本 tick 的差異：得電、器具狀態、接點翻轉、端子帶電 */
@@ -353,7 +402,12 @@ export class Simulator {
       const s = this.state.get(d.id)!, p = prev.get(d.id)!;
       const ev = (what: DeviceWhat, ms?: number) => this.emit({ kind: 'device', wave, t, dev: d.id, what, ms });
       const coilOn = this.energized.has(`${d.id}.coil`), coilWas = prevEnergized.has(`${d.id}.coil`);
-      if (d.kind === 'MC' && s.actuated !== p.actuated) ev(s.actuated ? 'actuate' : 'release');
+      if ((d.kind === 'MC' || d.kind === 'MCP' || d.kind === 'TRREC') && s.actuated !== p.actuated) ev(s.actuated ? 'actuate' : 'release');
+      if (d.kind === 'CNT') {
+        if (s.count > p.count) ev('count', s.count);
+        if (s.latched && !p.latched) ev('count-up', this.presetOf(d));
+        if ((p.latched && !s.latched) || (p.count > 0 && s.count === 0)) ev('count-reset');
+      }
       if (d.kind === 'TR') {
         if (coilOn && !coilWas) ev('timer-start', this.timerOf(d));
         if (s.timedOut && !p.timedOut) ev('timer-done', this.timerOf(d));
@@ -414,7 +468,10 @@ export class Simulator {
     const out: Record<string, boolean> = {};
     for (const d of this.q.devices) {
       const s = this.state.get(d.id)!;
-      if (d.kind === 'MC' || d.kind === 'TR' || d.kind === 'TRF' || d.kind === 'RY' || d.kind === 'LC') out[d.id] = s.actuated;
+      if (d.kind === 'MC' || d.kind === 'TR' || d.kind === 'TRF' || d.kind === 'RY' || d.kind === 'LC' || d.kind === 'MCP' || d.kind === 'TRREC') out[d.id] = s.actuated;
+      if (d.kind === 'CNT') out[d.id] = s.latched;
+      if (d.kind === 'LS') out[d.id] = s.pressed;
+      if (d.kind === 'TB4W') out[`${d.id}.brake`] = this.energized.has(`${d.id}.brake`);
       if (d.kind === 'KR' || d.kind === 'MR') out[d.id] = s.latched;
       if (d.kind === 'COS' || d.kind === 'FS' || d.kind === 'BS') out[d.id] = s.pressed;
       if (d.kind === 'LC2') { out[d.id] = s.actuated; out[`${d.id}.U2`] = s.actuated2; }

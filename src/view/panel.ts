@@ -1,5 +1,5 @@
 import type { DeviceInstance, DuctRect, PanelId, QuestionDef, TerminalDef, Wire } from '../model/types';
-import { defOf, ROLE_COLOR, PHASE_COLOR, isGroundWire } from '../library';
+import { defOf, ROLE_COLOR, PHASE_COLOR, isGroundWire, powerWireClass } from '../library';
 import type { Simulator } from '../engine/simulator';
 import { routeWire, type Pt } from './routing';
 import { spareTerminals } from '../model/preWired';
@@ -177,7 +177,7 @@ export class PanelView {
   private drawPreWired(): void {
     const g = el('g', {}, 'prewires');
     const devOf = (tid: string) => tid.slice(0, tid.lastIndexOf('.'));
-    const SIMPLE = new Set(['PB', 'PL', 'BZ', 'THRY', 'COS', 'LC', 'LC2', 'ELEC', 'FS', 'BS']);
+    const SIMPLE = new Set(['PB', 'PL', 'BZ', 'THRY', 'COS', 'LC', 'LC2', 'ELEC', 'FS', 'BS', 'CNT', 'LS']);
     const cables = new Map<string, { dev: string; xs: number[]; y: number; sx: number[] }>();
     for (const p of this.q.passThrough) {
       if (p.a.startsWith('TB3.') || p.b.startsWith('TB3.')) continue;
@@ -194,8 +194,9 @@ export class PanelView {
       const a = this.preAnchor.get(p.a) ?? this.termPos.get(p.a);
       const b = this.preAnchor.get(p.b) ?? this.termPos.get(p.b);
       if (!a || !b) continue;
+      // 上下正對（變壓器 → TB6／TB5）：直線；否則畫一條下垂的曲線
       const dy = Math.max(6, Math.abs(b.y - a.y) * 0.5);
-      g.appendChild(el('path', { d: `M${a.x},${a.y} C${a.x},${a.y + dy} ${b.x},${b.y - dy} ${b.x},${b.y}` }, 'prewire'));
+      g.appendChild(el('path', { d: Math.abs(a.x - b.x) < .5 ? `M${a.x},${a.y} L${b.x},${b.y}` : `M${a.x},${a.y} C${a.x},${a.y + dy} ${b.x},${b.y - dy} ${b.x},${b.y}` }, 'prewire'));
     }
     for (const c of cables.values()) {
       const d = this.devices.find(x => x.id === c.dev)!;
@@ -235,7 +236,7 @@ export class PanelView {
 
   /** 主電路端子台下排引出到電動機：TB2（Y-Δ 六線 U V W X Y Z）或 TB4M（直接起動三線 U V W）；G 以綠黃線接電動機外殼與接地端子板 */
   private drawMotor(g: SVGGElement): void {
-    const tbs = this.devices.filter(d => d.kind === 'TB2' || d.kind === 'TB4M');
+    const tbs = this.devices.filter(d => d.kind === 'TB2' || d.kind === 'TB4M' || d.kind === 'TB4W');
     tbs.forEach((tb, i) => this.drawMotorAt(g, tb, tb.kind === 'TB2' ? ['U', 'V', 'W', 'X', 'Y', 'Z', '8'] : ['U', 'V', 'W', 'G'], tb.kind === 'TB2' ? '8' : 'G', i, tb.kind === 'TB2' ? '3φ Y-Δ' : `3φ ${tb.desc ?? ''}`));
   }
   private drawMotorAt(g: SVGGElement, tb2: DeviceInstance, ids: string[], gId: string, idx: number, sub: string): void {
@@ -289,7 +290,7 @@ export class PanelView {
     const bodyCls = 'body' + (d.display ? ' display' : '');
 
     artOf(d.kind)(g, d, {
-      q: this.q, def, w, h, tx: t => this.tx(t, w), mirror: this.mirror, label, bodyCls, spares: this.spares,
+      q: this.q, def, w, h, tx: t => this.tx(t, w), mirror: this.mirror, label, bodyCls, spares: this.spares, flip: d.flip,
       anchor: (tid, x, y) => this.preAnchor.set(tid, { x: d.x + x, y: d.y + y }),
     });
 
@@ -298,22 +299,23 @@ export class PanelView {
       const tid = `${d.id}.${t.id}`;
       if (this.spares.has(tid)) continue;
       const tx = this.tx(t, w);
-      this.termPos.set(tid, { x: d.x + tx, y: d.y + t.y });
+      const ty = d.flip ? h - t.y : t.y;
+      this.termPos.set(tid, { x: d.x + tx, y: d.y + ty });
       this.termPanel.set(tid, d.panel);
       // 出線方向：端子最靠近器具的哪一邊，就從那一邊直出到器具外 8mm，再去找線槽
       {
         const EXIT = 8;
-        const side = [['l', tx], ['r', w - tx], ['t', t.y], ['b', h - t.y]].sort((p, q) => (p[1] as number) - (q[1] as number))[0][0];
+        const side = [['l', tx], ['r', w - tx], ['t', ty], ['b', h - ty]].sort((p, q) => (p[1] as number) - (q[1] as number))[0][0];
         const ex = side === 'l' ? -EXIT : side === 'r' ? w + EXIT : tx;
-        const ey = side === 't' ? -EXIT : side === 'b' ? h + EXIT : t.y;
+        const ey = side === 't' ? -EXIT : side === 'b' ? h + EXIT : ty;
         this.termExit.set(tid, { x: d.x + ex, y: d.y + ey });
       }
       const wireable = t.wireable !== false && !d.display;
       // 燈／按鈕／BZ 本體上的接點由考場引接到小 TB，本體上不畫方塊與字樣（位置仍登記給引接線用）
-      if (!wireable && (d.kind === 'PB' || d.kind === 'PL' || d.kind === 'BZ' || d.kind === 'COS' || d.kind === 'TB2' || d.kind === 'TB4M')) continue;
+      if (!wireable && (d.kind === 'PB' || d.kind === 'PL' || d.kind === 'BZ' || d.kind === 'COS' || d.kind === 'TB2' || d.kind === 'TB4M' || d.kind === 'TB4W' || d.kind === 'CNT' || d.kind === 'LS' || d.kind === 'TRREC')) continue;
       // TH-RY 的 95/96/98 由考場引接到下方小 TB：本體只畫接點座，不畫點與字
       if (!wireable && d.kind === 'THRY' && t.role !== 'main') continue;
-      const tg = el('g', { 'data-tid': tid, transform: `translate(${tx},${t.y})` }, 'term' + (wireable ? '' : ' main'));
+      const tg = el('g', { 'data-tid': tid, transform: `translate(${tx},${ty})` }, 'term' + (wireable ? '' : ' main'));
       if (wireable) {
         tg.appendChild(el('circle', { cx: 0, cy: 0, r: 7 }, 'hit'));   // 透明點擊區：把點與環之間的死區補起來
         tg.appendChild(el('circle', { cx: 0, cy: 0, r: 5.4 }, 'halo'));
@@ -337,8 +339,8 @@ export class PanelView {
         const size = wireable ? (isTB ? 5 : 4.2) : 3.6;
         let lx = tx, ly = t.y + 8, anchor = 'middle';
         if (isTB) { lx = w / 2; ly = t.y + 1.8; anchor = 'middle'; }
-        else if (d.kind === 'MC' && (t.role === 'a' || t.role === 'b')) { ly = t.y - 5.2; }
-        else if (d.kind === 'MC' && t.role === 'coil') { lx = tx + (tx < w / 2 ? 9 : -9); ly = t.y + 1.6; anchor = tx < w / 2 ? 'start' : 'end'; }
+        else if ((d.kind === 'MC' || d.kind === 'MCP') && (t.role === 'a' || t.role === 'b')) { ly = t.y - 5.2; }
+        else if ((d.kind === 'MC' || d.kind === 'MCP') && t.role === 'coil') { lx = tx + (tx < w / 2 ? 9 : -9); ly = t.y + 1.6; anchor = tx < w / 2 ? 'start' : 'end'; }
         else if (inner) { ly = t.y < h / 2 ? t.y - 5 : t.y + 8.5; }
         else if (socket8) { ly = t.y < h / 2 ? t.y + 13 : t.y - 10; }   // 編號印在端子排與圓座之間
         else if (d.kind === 'LC' || d.kind === 'LC2') { ly = t.y + 9.5; }   // 61F-G 端子名印在端子排下緣
@@ -349,7 +351,7 @@ export class PanelView {
         }
         else if (t.phase) { lx = tx - 6.5; ly = t.y + 1.6; anchor = 'end'; }   // R/S/T 標在螺絲左側，不被引線壓到
         const lbl = text(lx, ly, t.short ?? t.label, size, wireable ? 'term-label' : 'term-sub', anchor);
-        if (inner || socket8 || d.kind === 'KR' || (d.kind === 'MC' && !wireable)) lbl.style.fill = '#e9ecf0';   // CSS 的 .term-label fill 會蓋過屬性，要用 style
+        if (inner || socket8 || d.kind === 'KR' || (d.kind === 'MC' && !wireable) || (d.kind === 'MCP' && t.role === 'mainw')) lbl.style.fill = '#e9ecf0';   // CSS 的 .term-label fill 會蓋過屬性，要用 style
         g.appendChild(lbl);
         this.termLabels.set(tid, lbl);
       }
@@ -390,7 +392,9 @@ export class PanelView {
       const pts = this.wirePoints(w.id)!;
       // 點擊區只到出線點為止，端子本身不被導線蓋住（第二條線才點得到端子）
       const hit = el('polyline', { points: mid.map(p => `${p.x},${p.y}`).join(' '), 'data-wire': w.id }, 'wire-hit');
-      const line = el('polyline', { points: pts, 'data-wire': w.id }, 'wire' + (gnd ? ' ground' : '') + (w.id === selected ? ' sel' : '') + (w.id === this.hoverWire ? ' hover' : ''));
+      // 考生要配的主電路線：直流煞車 3.5mm² 藍、變壓器電源側 3.5mm² 黑
+      const pc = gnd ? null : powerWireClass(this.devices, w);
+      const line = el('polyline', { points: pts, 'data-wire': w.id }, 'wire' + (gnd ? ' ground' : '') + (pc ? ` pw-${pc}` : '') + (w.id === selected ? ' sel' : '') + (w.id === this.hoverWire ? ' hover' : ''));
       const ph = this.sim?.terminalPhase(w.a);
       if (ph) line.classList.add('live-' + ph);
       this.wireLayer.append(hit, line);
@@ -726,7 +730,14 @@ export class PanelView {
         lamp.classList.toggle('lamp-glow', on);
         if (d.kind === 'BZ') g.classList.toggle('buzzing', on);
       }
-      if (d.kind === 'MC') g.querySelector('[data-led]')!.classList.toggle('on', !!s?.actuated);
+      if (d.kind === 'MC' || d.kind === 'MCP' || d.kind === 'TRREC') g.querySelector('[data-led]')!.classList.toggle('on', !!s?.actuated);
+      if (d.kind === 'CNT') {
+        g.querySelector<SVGTextElement>('[data-cnttext]')!.textContent = sim && s?.actuated ? String(s.count) : '';
+        g.querySelector<SVGTextElement>('[data-cntset]')!.textContent = sim ? String(sim.presetOf(d)) : String(d.preset ?? '');
+        g.querySelector('[data-cntled]')?.classList.toggle('on', !!s?.latched);
+      }
+      // 限制開關被自動沖壓壓下時也要看得到（.down；用 .pressed 會和滑鼠按壓的收尾打架）
+      if (d.kind === 'LS') g.querySelector('.pb-cap')?.classList.toggle('down', !!s?.pressed);
       if (d.kind === 'TR') {
         const t = g.querySelector<SVGTextElement>('[data-trtext]')!;
         t.textContent = s?.actuated ? `${Math.max(0, (sim!.timerOf(d) - s.timerMs) / 1000).toFixed(1)}` : '';
@@ -792,7 +803,7 @@ export class PanelView {
     }
     for (const line of this.wireLayer.querySelectorAll<SVGPolylineElement>('polyline.wire')) {
       const w = this.wires.find(x => x.id === line.getAttribute('data-wire'));
-      line.classList.remove('live-A', 'live-B', 'live-C');
+      line.classList.remove('live-A', 'live-B', 'live-C', 'live-P', 'live-N', 'live-D');
       const ph = w && sim ? sim.terminalPhase(w.a) : null;
       if (ph) line.classList.add('live-' + ph);
     }
