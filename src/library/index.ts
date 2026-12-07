@@ -5,7 +5,7 @@
  */
 import type { DeviceDef, DeviceInstance, DeviceKind, PanelId, TerminalDef } from '../model/types';
 import { MC, MCP } from './mc';
-import { TR_YD, TR_OFF, TR_INST } from './timer';
+import { TR_YD, TR_OFF, TR_INST, TR_ON } from './timer';
 import { KR, RY3 } from './keepRelay';
 import { THRY, THRY2 } from './thry';
 import { PB, PL, BZ, COS } from './operator';
@@ -14,8 +14,9 @@ import { CNT, LS, PH } from './press';
 import { TB1, TB2, TB16, TBM4, TBM3, GBAR, EBAR, TB8, TB4M, TB12, TB4W } from './terminalBlocks';
 import { RY, MR } from './relay8';
 import { LC, ELEC, FS, LC2, BS } from './levelCtrl';
+import { ATS, TBL } from './ats';
 
-export const LIBRARY: Record<DeviceKind, DeviceDef> = { MC, TR: TR_YD, TRF: TR_OFF, KR, THRY, PB, PL, BZ, DF, NFB, TB1, TB2, TB16, TBM4, TBM3, GBAR, EBAR, RY, MR, LC, ELEC, FS, COS, THRY2, TB8, TB4M, LC2, BS, TB12, MCP, TRREC, CNT, LS, TB4W, TRI: TR_INST, RY3, PH, NFB2 };
+export const LIBRARY: Record<DeviceKind, DeviceDef> = { MC, TR: TR_YD, TRF: TR_OFF, KR, THRY, PB, PL, BZ, DF, NFB, TB1, TB2, TB16, TBM4, TBM3, GBAR, EBAR, RY, MR, LC, ELEC, FS, COS, THRY2, TB8, TB4M, LC2, BS, TB12, MCP, TRREC, CNT, LS, TB4W, TRI: TR_INST, RY3, PH, NFB2, ATS, TBL, TRN: TR_ON };
 
 /** 相容舊名稱 */
 export const DEVICE_DEFS = LIBRARY;
@@ -30,6 +31,7 @@ export const KIND_NAME: Record<DeviceKind, string> = {
   LC2: '液面控制器 61F-G2（雙用型）', BS: '水銀浮球開關 1a（污水池）', TB12: '引接端子台 12P（無編號）',
   MCP: '電磁接觸器 2a2b（主接點由考生配線）', TRREC: '變壓器＋橋式整流器', CNT: '計數器（外部復歸、1c）', LS: '限制開關 1a1b（柱塞型）', TB4W: '端子台 4P（主電路，可接直流煞車）',
   TRI: '通電延遲限時電驛 1c＋瞬時 1a（8-pin 底座）', RY3: '輔助電驛 3c（11-pin 底座）', PH: '光電開關（透過型，1c）', NFB2: '無熔線開關 2P',
+  ATS: '自動切換開關 ATS', TBL: '引接端子台 16P（有編號）', TRN: '通電延遲限時電驛 1c（8-pin 底座）',
 };
 
 /** 材料表規格（第二站各題相同的預設；MC 容量、EMS 等在題目檔用 spec 覆寫） */
@@ -46,6 +48,7 @@ export const KIND_SPEC: Partial<Record<DeviceKind, string>> = {
   LS: '1a1b, 10A, 250V, 柱塞型', TB4W: '4P, 600V, 20A',
   TRI: 'AC 220V, 0–10 sec, 限時接點 1c, 瞬時接點 1a, ON Delay, 附底座', RY3: 'AC 220V, 5A, 3c, 附底座',
   PH: '紅外線式, AC 220V, 接點 1c, 透過型, 含投光器及受光器', NFB2: '2P, 220V, 50AF, 15AT, IC 5kA',
+  ATS: '3P, 600V, 100A, 附電氣及機械連鎖、手動操作桿', TBL: '16P, 600V, 20A', TRN: 'AC 220V, 0–30 sec, 限時接點 1c, ON Delay, 附底座',
 };
 /**
  * 接地端子（G、E、61F-G 的 E3、電極棒 E3）：只能與接地端子相接，導線自動畫成綠色接地線。
@@ -66,7 +69,7 @@ export function isGroundTerm(ctx: GroundCtx, tid: string): boolean {
   return !!link && roleOf(link.a === tid ? link.b : link.a) === 'ground';
 }
 /** 考場引接用的端子台（一側引接自器具本體、另一側給考生） */
-const PRE_TB = new Set<DeviceKind>(['TB8', 'TB12', 'TBM3', 'TBM4']);
+const PRE_TB = new Set<DeviceKind>(['TB8', 'TB12', 'TBM3', 'TBM4', 'TBL']);
 export const isGroundWire = (ctx: GroundCtx, w: { a: string; b: string }): boolean => isGroundTerm(ctx, w.a) && isGroundTerm(ctx, w.b);
 /**
  * 水銀浮球開關的引線（本體端子，或引接自它的端子台格子）：代替電極棒，一條接共用電極 E3（接地端子）、一條接 E1／E4，
@@ -138,6 +141,9 @@ export const KIND_NOTE: Partial<Record<DeviceKind, string>> = {
   RY3: '11 腳底座（上排 2 1 10 11、左 3 4、右 9、下排 5 6 7 8）：線圈 2-10；1 共用／3 a／4 b、6 共用／7 a／5 b、11 共用／9 a／8 b。腳位為 MK3P 常見排列的假設。',
   PH: '透過型光電開關：有電且光被遮住時 c-a 閉合。電源（兩組已並聯）、接點 c a b、配線板接地都引接到 TB5，請在 TB5 接線。通電測試點一下切換有人／沒人。',
   NFB2: '單相用 2P 無熔線開關：控制電源取自負載側 R、S。',
+  TRN: '8 腳底座（上排 6 5 4 3、下排 7 8 1 2）：2-7 電源；8 共用、8-5 限時 b（計時到才打開）、8-6 限時 a（計時到才閉合）。腳位為常見排列的假設。',
+  ATS: '自動切換開關：切換馬達 TM 得電就把機構轉到另一側；LSA 在常用側動作、LSB 在備用側動作（各 1c）。引線已配至 ATS 盤 TB2，再經導線管到控制箱 TB1，請在 TB1 接線。',
+  TBL: '有編號的引接端子台：每格標著它引接自 ATS 盤的哪一條線（A1／C1 常用電源、A2／C2 備用電源、LSA／LSB 限制開關、TM 切換馬達、A／C 發電機起動回路）。',
 };
 
 /** 電工法規三相色：R 紅、S 白、T 黑 */

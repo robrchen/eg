@@ -499,6 +499,7 @@ button { font-family: inherit; }
 .status-grid .cell.on { background: #2b5a3f; border-color: var(--ok); color: #d8ffe9; }
 .status-grid .cell.lampR.on { background: #6b2323; border-color: #ff6b6b; }
 .status-grid .cell.lampY.on { background: #6b5a1a; border-color: #ffd84d; }
+.status-grid .cell.lampW.on { background: #5b6068; border-color: #ffffff; }
 .status-grid .cell.lampG.on { background: #1f5c3a; border-color: #4dff9a; }
 .status-grid .cell.bz.on { background: #5a2b6b; border-color: #d98cff; }
 .guide-step { background: var(--panel-2); border-left: 4px solid var(--accent); padding: 10px 12px; border-radius: 8px; font-size: 15px; line-height: 1.6; }
@@ -1005,3 +1006,31 @@ body.drilling #app { visibility: hidden; }
 .schem.live .sym.lv-a .sym-hit { fill: rgba(21,101,192,.12); }
 .schem.live .sym.lv-open .coil { fill: #555; }
 .schem.live .sym.lv-on .coil, .schem.live .sym.lv-on .lamp { fill: #ffe45c; }
+
+/* ===== 第七題：ATS 盤、導線管、有編號引接端子台 ===== */
+.conduit { fill: #8f959d; fill: url(#g-shell-mid); opacity: .9; }
+.device .tbl-strip { fill: #f7f6f1; }
+.device .ats-window { fill: url(#g-glass); }
+.ats-slider { transition: fill .2s; }
+.ats-motor { transition: fill .15s; }
+/* 場景：常用／備用電源自動切換 */
+.at-line { fill: none; stroke: #4a525d; stroke-width: 3; stroke-linecap: round; transition: stroke .2s; }
+.at-line.live { stroke: #ffd84d; filter: drop-shadow(0 0 2px rgba(255,216,77,.6)); }
+.at-src { fill: #2a3038; stroke: #4a525d; stroke-width: 1; }
+.at-gen.on { stroke: #ffd84d; fill: #3d3719; }
+.at-nfb { cursor: pointer; }
+.at-nfb-box { fill: #23282f; stroke: #5a626d; stroke-width: 1.2; transition: fill .2s, stroke .2s; }
+.at-nfb.on .at-nfb-box { fill: #1f5c3a; stroke: #4dff9a; }
+.at-nfb-state { fill: #8a929c; text-anchor: middle; font-family: var(--font); font-weight: 800; }
+.at-nfb.on .at-nfb-state { fill: #b8ffd6; }
+.at-ats { fill: #20252b; stroke: #5a626d; stroke-width: 1.2; }
+.at-contact { fill: #c9d1da; }
+.at-pivot { fill: #e9ecf0; }
+.at-arm { stroke: #c9d1da; stroke-width: 4; stroke-linecap: round; }
+.at-arm.live { stroke: #ffd84d; filter: drop-shadow(0 0 2px rgba(255,216,77,.6)); }
+.at-arm.moving { stroke: #ff9f2e; }
+.at-load { fill: #2a3038; stroke: #4a525d; stroke-width: 1; transition: fill .2s, stroke .2s; }
+.at-load.on { fill: #5c4a12; stroke: #ffd84d; }
+.at-lamp { fill: #2a3038; stroke: #5a626d; stroke-width: 1; transition: fill .15s; }
+.at-lamp.on { fill: var(--c); stroke: #fff; filter: drop-shadow(0 0 3px var(--c)); }
+.at-tip { fill: #ffd84d; text-anchor: middle; font-family: var(--font); font-weight: 700; }

@@ -132,6 +132,9 @@ export class InfoCard {
     if (d.kind === 'MR') this.root.appendChild(h('div', 'card-note', '棘輪電驛（2c，8 腳底座）：線圈每得電一次接點翻轉一次並保持。1 共用／3 b（初始，第 1 台）／4 a（翻轉後，第 2 台）；8 共用／6 b／5 a。'));
     if (d.kind === 'LC') this.root.appendChild(h('div', 'card-note', '61F-G：S0-S2 電源；Tc 共用，Ta 於水到 E1 時閉合、降到 E2 以下才打開；E3 共用電極需接地。本體引線已配至 TB7，請在 TB7 接線。'));
     if (d.kind === 'THRY2') this.root.appendChild(h('div', 'card-note', '電磁開關附的積熱電驛：95(c) 共用、96(b) 常閉接線圈回路、98(a) 常開接蜂鳴器，直接在本體螺絲接線。'));
+    if (d.kind === 'TRN') this.root.appendChild(h('div', 'card-note', '底座前視：上排 6 5 4 3、下排 7 8 1 2。2-7 電源；8 共用、8-5 限時 b（計時到才打開）、8-6 限時 a（計時到才閉合）。腳位為常見排列的假設。'));
+    if (d.kind === 'TBL') this.root.appendChild(h('div', 'card-note', '有編號的引接端子台：ATS 盤的器具都已由考場配妥，引到盤內 TB2 再經導線管拉到這裡。每格的編號就是它引接自哪一條線，照編號接線即可。'));
+    if (d.kind === 'ATS') this.root.appendChild(h('div', 'card-note', '自動切換開關：切換馬達 TM 得電就把機構轉到另一側。LSA 在常用側動作、LSB 在備用側動作：b 接點讓馬達轉到定位為止，a 接點點亮「供電中」指示燈。引線已配至 TB2 → TB1。'));
     if (d.kind === 'TRI') this.root.appendChild(h('div', 'card-note', '底座前視：上排 6 5 4 3、下排 7 8 1 2。2-7 電源；8 共用、8-5 限時 b（計時到才打開）、8-6 限時 a（計時到才閉合）；1-3 瞬時 a（一得電就閉合，用來自保）。瞬時接點腳位為假設。'));
     if (d.kind === 'RY3') this.root.appendChild(h('div', 'card-note', '輔助電驛 3c（11 腳）：線圈 2-10；接點一 1 共用／3 a／4 b；接點二 6 共用／7 a／5 b；接點三 11 共用／9 a／8 b。腳位為 MK3P 常見排列的假設。'));
     if (d.kind === 'PH') this.root.appendChild(h('div', 'card-note', '透過型光電開關：有電且光被遮住時 c-a 閉合。電源、接點、配線板接地都已引接到 TB5，請在 TB5 接線；配線板接地（G）要接到 G 端子板。'));

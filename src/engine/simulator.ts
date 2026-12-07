@@ -33,7 +33,8 @@ export type DeviceWhat = 'actuate' | 'release' | 'timer-start' | 'timer-done' | 
   | 'ratchet'        // 棘輪電驛翻轉
   | 'level-on' | 'level-off'    // 液面控制器內部電驛動作／復歸
   | 'level2-on' | 'level2-off'  // 61F-G2 第二組電驛（異常水位）動作／復歸
-  | 'count' | 'count-up' | 'count-reset';   // 計數器：計數加一（ms 欄放目前計數）、計到設定值、歸零
+  | 'count' | 'count-up' | 'count-reset'   // 計數器：計數加一（ms 欄放目前計數）、計到設定值、歸零
+  | 'ats-run' | 'ats-a' | 'ats-b';          // ATS：切換馬達開始轉、機構到常用側、到備用側
 export type ActionKind = 'nfb' | 'press' | 'release' | 'trip' | 'reset'
   | 'switch'   // 切換式器具（COS 手動／自動、FS 有水／無水）
   | 'level';   // 水塔水位改變（reason 為百分比）
@@ -57,6 +58,10 @@ export class Simulator {
   readonly elements: ElementInst[] = [];
   readonly state = new Map<string, DevState>();
   nfbOn = false;
+  /** 各只 NFB 的 ON／OFF：題目有自訂電源（sources，第七題）時每只分開；其他題目只有一個主開關，看 nfbOn */
+  private nfbs = new Map<string, boolean>();
+  /** 自訂電源裡受 NFB 控制的那幾只（依出現順序） */
+  readonly nfbIds: string[];
   shortCircuit = false;
   timerMs: number;
   readonly tickMs: number;
@@ -75,6 +80,14 @@ export class Simulator {
   static readonly DOOR_MS = 3000;
   /** 門自動帶動限制開關：開到底壓下全開 LS、關到底壓下全關 LS（關掉就由使用者自己點 LS） */
   doorAuto = true;
+  /**
+   * ATS 切換機構的位置（第七題）：0＝常用側（A）、1＝備用側（B）。切換馬達單方向帶動凸輪，
+   * 得電就往下一個位置轉（0→1→2＝0），全程 ATS_MS；LSA 在 0 動作、LSB 在 1 動作。
+   */
+  ats = 0;
+  static readonly ATS_MS = 1500;
+  /** 顯示用：0（常用側）～1（備用側）之間的位置 */
+  get atsFrac(): number { return this.ats <= 1 ? this.ats : 2 - this.ats; }
   /** 自動沖壓（第五題場景）：運轉用接觸器吸合時，每 STROKE_MS 壓一下限制開關 */
   autoStroke = false;
   static readonly STROKE_MS = 1000;
@@ -106,6 +119,7 @@ export class Simulator {
     this.timerMs = (opts.timerSec ?? q.timerDefaultSec) * 1000;
     this.tickMs = opts.tickMs ?? 50;
     this.trace = !!opts.trace;
+    this.nfbIds = [...new Set((q.sources ?? []).flatMap(s => (s.nfb ? [s.nfb] : [])))];
     for (const d of q.devices) {
       // 浮球開關預設「給水源有水」（pressed＝浮起）
       this.state.set(d.id, { actuated: false, timerMs: 0, timedOut: false, tripped: false, pressed: d.kind === 'FS', blown: false, latched: false, actuated2: false, count: 0, edge: false });
@@ -119,8 +133,8 @@ export class Simulator {
 
   reset(): void {
     for (const [id, s] of this.state) Object.assign(s, { actuated: false, timerMs: 0, timedOut: false, tripped: false, pressed: this.q.devices.find(d => d.id === id)?.kind === 'FS', blown: false, latched: false, actuated2: false, count: 0, edge: false });
-    this.strokeAcc = 0; this.strokeDown = -1; this.door = 0;
-    this.nfbOn = false; this.shortCircuit = false; this.energized.clear(); this.elapsedMs = 0; this.level = 0;
+    this.strokeAcc = 0; this.strokeDown = -1; this.door = 0; this.ats = 0;
+    this.nfbs.clear(); this.nfbOn = false; this.shortCircuit = false; this.energized.clear(); this.elapsedMs = 0; this.level = 0;
     this.lastUF = null; this.lastPhases.clear();
     this.events = []; this.prevLive.clear(); this.pressTick.clear(); this.pendingRelease.clear(); this.transit.clear(); this.dirty = true;
   }
@@ -167,9 +181,19 @@ export class Simulator {
     this.diffContacts(before, wave);
   }
 
-  nfb(on: boolean, reason?: string): void {
-    if (on === this.nfbOn) return;
-    this.userAction('nfb', 'NFB', on, () => { this.nfbOn = on; }, reason);
+  /** 這只 NFB 是不是投入中（一般題目只有一個主開關，所有 NFB 同進退） */
+  nfbIs(id: string): boolean { return this.nfbIds.length ? !!this.nfbs.get(id) : this.nfbOn; }
+  /** 投入／切離 NFB。有自訂電源的題目可指定哪一只（id 省略＝全部一起）；nfbOn 表示「至少一只投入」 */
+  nfb(on: boolean, reason?: string, id?: string): void {
+    if (!this.nfbIds.length) {
+      if (on === this.nfbOn) return;
+      this.userAction('nfb', 'NFB', on, () => { this.nfbOn = on; }, reason);
+      return;
+    }
+    for (const n of id && this.nfbIds.includes(id) ? [id] : this.nfbIds) {
+      if (!!this.nfbs.get(n) === on) continue;
+      this.userAction('nfb', n, on, () => { this.nfbs.set(n, on); this.nfbOn = this.nfbIds.some(x => this.nfbs.get(x)); }, reason);
+    }
   }
   press(device: string, down: boolean): void {
     const s = this.state.get(device); if (!s) return;
@@ -244,11 +268,15 @@ export class Simulator {
       case 'float': act = s.pressed; break;
       case 'level2': act = s.actuated2; break;
       case 'bs': act = s.pressed; break;
+      case 'atsA': act = this.ats === 0; break;
+      case 'atsB': act = this.ats === 1; break;
     }
     return d.type === 'a' ? act : !act;
   }
 
   private sources(): [string, Phase][] {
+    // 題目自訂電源（第七題）：每個電源點各自看它那只 NFB
+    if (this.q.sources) return this.q.sources.filter(s => !s.nfb || this.nfbs.get(s.nfb)).map(s => [s.t, s.phase] as [string, Phase]);
     // TB1 平常在 NFB 電源側（永遠有電）；第四題的 TB1 在主開關 NFB3 負載側，沒投入就沒電
     const out: [string, Phase][] = this.q.tb1AfterNfb && !this.nfbOn ? [] : [['TB1.A', 'A'], ['TB1.B', 'B'], ['TB1.C', 'C']];
     if (this.nfbOn) out.push(['NFB.A', 'A'], ['NFB.B', 'B'], ['NFB.C', 'C']);
@@ -329,7 +357,7 @@ export class Simulator {
         }
         s.actuated = coilOn;
       }
-      if (d.kind === 'TR' || d.kind === 'TRI') {
+      if (d.kind === 'TR' || d.kind === 'TRI' || d.kind === 'TRN') {
         s.actuated = coilOn;
         if (coilOn) { s.timerMs += dt; s.timedOut = s.timerMs >= this.timerOf(d); }
         else { s.timerMs = 0; s.timedOut = false; }
@@ -346,7 +374,7 @@ export class Simulator {
         else if (rst && !set) s.latched = false;
         s.actuated = s.latched;
       }
-      if (d.kind === 'RY' || d.kind === 'RY3') s.actuated = coilOn;
+      if (d.kind === 'RY' || d.kind === 'RY3' || d.kind === 'ATS') s.actuated = coilOn;
       // 光電開關：有電而且光被遮住（pressed＝有人）才動作
       if (d.kind === 'PH') s.actuated = coilOn && s.pressed;
       // 棘輪電驛：線圈由無電變有電的那一刻翻轉一次
@@ -367,6 +395,7 @@ export class Simulator {
       }
     }
 
+    this.atsTick(dt);
     // 切換開關轉到位：另一邊接點這時才接上（下一個 tick 生效）
     if (this.transit.size) { this.transit.clear(); this.dirty = true; }
     if (tr) this.traceTick(wave, prevEnergized, prev!, wasShort, before, doLive);
@@ -416,7 +445,7 @@ export class Simulator {
         if (s.latched && !p.latched) ev('count-up', this.presetOf(d));
         if ((p.latched && !s.latched) || (p.count > 0 && s.count === 0)) ev('count-reset');
       }
-      if (d.kind === 'TR' || d.kind === 'TRI') {
+      if (d.kind === 'TR' || d.kind === 'TRI' || d.kind === 'TRN') {
         if (coilOn && !coilWas) ev('timer-start', this.timerOf(d));
         if (s.timedOut && !p.timedOut) ev('timer-done', this.timerOf(d));
         if (!coilOn && coilWas) ev('timer-reset');
@@ -430,6 +459,7 @@ export class Simulator {
       if (d.kind === 'KR' && s.latched !== p.latched) ev(s.latched ? 'latch-set' : 'latch-reset');
       if (d.kind === 'MR' && s.latched !== p.latched) ev('ratchet');
       if ((d.kind === 'RY' || d.kind === 'RY3' || d.kind === 'PH') && s.actuated !== p.actuated) ev(s.actuated ? 'actuate' : 'release');
+      if (d.kind === 'ATS' && s.actuated && !p.actuated) ev('ats-run');
       if ((d.kind === 'LC' || d.kind === 'LC2') && s.actuated !== p.actuated) ev(s.actuated ? 'level-on' : 'level-off');
       if (d.kind === 'LC2' && s.actuated2 !== p.actuated2) ev(s.actuated2 ? 'level2-on' : 'level2-off');
       if (d.kind === 'DF' && s.blown && !p.blown) ev('blown');
@@ -449,6 +479,18 @@ export class Simulator {
       if (ph && !was) on.push(tid); else if (!ph && was) off.push(tid);
     }
     if (on.length || off.length) this.emit({ kind: 'live', wave, t: this.elapsedMs, on, off });
+  }
+
+  /** ATS 切換機構：切換馬達這個 tick 得電就往下一個位置轉；轉到常用側（0）或備用側（1）就停在定位上，下一個 tick 限制開關才會切斷馬達（仍有電就繼續轉往另一側） */
+  private atsTick(dt: number): void {
+    const d = this.q.devices.find(x => x.kind === 'ATS');
+    if (!d || !this.state.get(d.id)!.actuated) return;
+    const prev = this.ats;
+    let nv = prev + dt / Simulator.ATS_MS;
+    if (prev < 1 && nv >= 1) nv = 1;
+    else if (nv >= 2) nv = 0;
+    this.ats = nv; this.dirty = true;
+    if (this.trace && (nv === 0 || nv === 1)) this.emit({ kind: 'device', wave: this.wave, t: this.elapsedMs, dev: d.id, what: nv === 0 ? 'ats-a' : 'ats-b' });
   }
 
   /** 自動門：開門／關門接觸器單獨吸合時門往那邊移動；門自動帶動限制開關時，到底就壓下對應的 LS */
@@ -492,13 +534,14 @@ export class Simulator {
     const out: Record<string, boolean> = {};
     for (const d of this.q.devices) {
       const s = this.state.get(d.id)!;
-      if (d.kind === 'MC' || d.kind === 'TR' || d.kind === 'TRF' || d.kind === 'RY' || d.kind === 'LC' || d.kind === 'MCP' || d.kind === 'TRREC' || d.kind === 'TRI' || d.kind === 'RY3' || d.kind === 'PH') out[d.id] = s.actuated;
+      if (d.kind === 'MC' || d.kind === 'TR' || d.kind === 'TRF' || d.kind === 'RY' || d.kind === 'LC' || d.kind === 'MCP' || d.kind === 'TRREC' || d.kind === 'TRI' || d.kind === 'TRN' || d.kind === 'RY3' || d.kind === 'PH') out[d.id] = s.actuated;
       if (d.kind === 'CNT') out[d.id] = s.latched;
       if (d.kind === 'LS') out[d.id] = s.pressed;
       if (d.kind === 'TB4W') out[`${d.id}.brake`] = this.energized.has(`${d.id}.brake`);
       if (d.kind === 'KR' || d.kind === 'MR') out[d.id] = s.latched;
       if (d.kind === 'COS' || d.kind === 'FS' || d.kind === 'BS') out[d.id] = s.pressed;
       if (d.kind === 'LC2') { out[d.id] = s.actuated; out[`${d.id}.U2`] = s.actuated2; }
+      if (d.kind === 'ATS') { out[d.id] = s.actuated; out[`${d.id}.A`] = this.ats === 0; out[`${d.id}.B`] = this.ats === 1; }
       if (d.kind === 'PL') out[d.id] = this.energized.has(`${d.id}.lamp`);
       if (d.kind === 'BZ') out[d.id] = this.energized.has(`${d.id}.buzzer`);
     }

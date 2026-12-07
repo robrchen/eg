@@ -21,7 +21,7 @@ export function runScenario(q: QuestionDef, wires: Wire[], sc: Scenario, timerSe
   const failures: string[] = [];
   for (const st of sc.steps) {
     switch (st.do) {
-      case 'nfb': sim.nfb(st.on); break;
+      case 'nfb': sim.nfb(st.on, undefined, st.device); break;
       case 'wait': sim.run(st.ms); break;
       case 'press': sim.press(st.device, true); sim.run(st.ms); sim.press(st.device, false); break;
       case 'trip': sim.trip(st.device, st.on); break;
@@ -56,14 +56,19 @@ export function structuralChecks(q: QuestionDef, wires: Wire[]): { major: Findin
     if (!usedDevices.has(d.id)) major.push({ code: 'M1', text: `器具 ${d.label ?? d.id} 未配線使用（未完工）` });
   }
   // 控制電路必須接至 NFB 負載側
-  if (usedDevices.has('TB1')) major.push({ code: 'M10', text: '控制電路接至 TB1 電源側，未受 NFB 控制（未按電路圖接線）', terminals: [...used.keys()].filter(t => dev(t) === 'TB1') });
-  if (!usedDevices.has('NFB')) major.push({ code: 'M10', text: '控制電路未接至無熔線開關負載側' });
-  // 設備接地：控制箱的 G 端子板必須接至檢定崗位的 E（題目說明二）
-  const gbar = q.devices.find(d => d.kind === 'GBAR'), ebar = q.devices.find(d => d.kind === 'EBAR');
-  if (gbar && ebar) {
-    const grounded = wires.some(w => [w.a, w.b].map(dev).sort().join('|') === [gbar.id, ebar.id].sort().join('|'));
-    if (!grounded) major.push({ code: 'M11', text: '未施作設備接地：控制箱的 G 端子板未接至檢定崗位 E', terminals: [`${gbar.id}.G2`, `${ebar.id}.E1`] });
+  // （第七題的控制電源由考場從 NFB1／NFB2 負載側引到 TB1，考生就是接 TB1，不適用這兩條）
+  if (!q.sources) {
+    if (usedDevices.has('TB1')) major.push({ code: 'M10', text: '控制電路接至 TB1 電源側，未受 NFB 控制（未按電路圖接線）', terminals: [...used.keys()].filter(t => dev(t) === 'TB1') });
+    if (!usedDevices.has('NFB')) major.push({ code: 'M10', text: '控制電路未接至無熔線開關負載側' });
   }
+  // 設備接地：每一塊 G 端子板（控制箱；第七題還有 ATS 盤）都必須接至檢定崗位的 E（題目說明二）
+  const gbars = q.devices.filter(d => d.kind === 'GBAR'), ebars = q.devices.filter(d => d.kind === 'EBAR');
+  const gbar = gbars[0];
+  if (ebars.length) gbars.forEach((gb, i) => {
+    const isE = (id: string) => ebars.some(e => e.id === id);
+    const grounded = wires.some(w => (dev(w.a) === gb.id && isE(dev(w.b))) || (dev(w.b) === gb.id && isE(dev(w.a))));
+    if (!grounded) major.push({ code: 'M11', text: i === 0 ? '未施作設備接地：控制箱的 G 端子板未接至檢定崗位 E' : `未施作設備接地：${gb.desc ?? gb.label ?? gb.id} 的 G 端子板未接至檢定崗位 E`, terminals: [`${gb.id}.G2`, `${ebars[Math.min(i, ebars.length - 1)].id}.E1`] });
+  });
   // 接地線只能接在接地端子之間
   for (const w of wires) {
     if (!groundOk(q, w.a, w.b)) major.push({ code: 'M11', text: `接地端子與控制電路相接 ${w.a} ↔ ${w.b}`, terminals: [w.a, w.b] });
@@ -109,14 +114,14 @@ function termClass(q: QuestionDef, tid: string): string | null {
   const def = defOf(inst.kind);
   const td = def.terminals.find(x => x.id === t);
   if (!td) return null;
-  if (inst.kind === 'TB16' || inst.kind === 'TBM4' || inst.kind === 'TBM3' || inst.kind === 'TB8' || inst.kind === 'TB12') return null; // 端子台是透明的
+  if (inst.kind === 'TB16' || inst.kind === 'TBM4' || inst.kind === 'TBM3' || inst.kind === 'TB8' || inst.kind === 'TB12' || inst.kind === 'TBL') return null; // 端子台是透明的
   if (inst.kind === 'GBAR' || inst.kind === 'EBAR') return `${d}:gnd`;   // 同一塊銅排，接哪顆螺絲都一樣
   if (inst.kind === 'MC' || inst.kind === 'MCP') return `${d}:${td.role}`;         // a/b/coil（與可接線的主接點），左右上下可互換
   if (inst.kind === 'CNT' && (t === 'AC1' || t === 'AC2')) return `${d}:pwr`;
   if (inst.kind === 'TB4W' && (t === 'U' || t === 'W')) return `${d}:brake`;       // 直流煞車兩條線接 U、W 哪一邊都可以
   if (inst.kind === 'PB') return `${d}:${td.role}`;
   if (inst.kind === 'PL' || inst.kind === 'BZ') return `${d}:load`;
-  if ((inst.kind === 'TR' || inst.kind === 'TRF' || inst.kind === 'RY' || inst.kind === 'MR' || inst.kind === 'TRI') && (t === '2' || t === '7')) return `${d}:pwr`;
+  if ((inst.kind === 'TR' || inst.kind === 'TRF' || inst.kind === 'RY' || inst.kind === 'MR' || inst.kind === 'TRI' || inst.kind === 'TRN') && (t === '2' || t === '7')) return `${d}:pwr`;
   if (inst.kind === 'TRI' && (t === '1' || t === '3')) return `${d}:inst`;        // 瞬時 a 兩端可對調
   if (inst.kind === 'RY3' && (t === '2' || t === '10')) return `${d}:pwr`;
   if (inst.kind === 'PH' && (t === 'V1' || t === 'V2')) return `${d}:pwr`;

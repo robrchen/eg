@@ -41,7 +41,9 @@ export type ContactDriver = 'coil' | 'timer' | 'trip' | 'press'
   | 'water2'     // 電極棒 E2（低水位）碰到水 → E2-E3 經水導通
   | 'float'      // 浮球開關：給水源有水時 a 接點閉合（通電測試中可切換）
   | 'level2'     // 液面控制器 61F-G2 第二組電驛（U2）：電源有電且 E4 經浮球／水與 E3 相通（異常水位）時動作
-  | 'bs';        // 水銀浮球開關（污水池）：仰角向上時閉合；水位升到設定點浮起、降到低水位落下，也可點一下手動抬起
+  | 'bs'         // 水銀浮球開關（污水池）：仰角向上時閉合；水位升到設定點浮起、降到低水位落下，也可點一下手動抬起
+  | 'atsA'       // 自動切換開關 ATS 的限制開關 LSA：切換機構停在常用側（A）時動作
+  | 'atsB';      // ATS 的限制開關 LSB：切換機構停在備用側（B）時動作
 
 export type ElementDef =
   | { kind: 'coil'; t: [string, string]; name?: string }   // 多線圈器具（KR 的 SC／RC）以 name 區分
@@ -76,7 +78,11 @@ export type DeviceKind =
   | 'TRI'     // 通電延遲限時電驛：限時接點 1c（8-5／8-6）＋瞬時接點 1a（1-3）
   | 'RY3'     // 輔助電驛 3c（11 腳底座）
   | 'PH'      // 光電開關（透過型，接點 1c；電源、接點、接地都引接至 TB5）
-  | 'NFB2';   // 無熔線開關 2P（單相）
+  | 'NFB2'    // 無熔線開關 2P（單相）
+  // 第七題起新增
+  | 'TRN'     // 通電延遲限時電驛，限時接點 1c（8-5 限時 b／8-6 限時 a），沒有瞬時接點
+  | 'ATS'     // 自動切換開關（切換馬達 TM、限制開關 LSA／LSB；引線已配至 ATS 盤的 TB2 再到控制箱 TB1）
+  | 'TBL';    // 16P 引接端子台（有編號）：控制箱 TB1／ATS 盤 TB2，每格標著引接自 ATS 盤的哪一條線
 
 export interface DeviceDef {
   kind: DeviceKind;
@@ -140,7 +146,8 @@ export interface Wire {
 export interface PassThrough { a: string; b: string }
 
 export type SimAction =
-  | { do: 'nfb'; on: boolean }
+  /** device 省略＝題目的主開關；第七題有兩只各管一路電源的 NFB，要指定是哪一只 */
+  | { do: 'nfb'; on: boolean; device?: string }
   | { do: 'press'; device: string; ms: number }
   | { do: 'wait'; ms: number }
   | { do: 'trip'; device: string; on: boolean }
@@ -221,6 +228,24 @@ export interface DoorScene {
   ems?: string;
 }
 
+/**
+ * 常用／備用電源自動切換場景（第七題）：兩路電源各經一只 NFB 到 ATS，切換機構停在哪一側負載就由哪一路供電；
+ * 發電機以模擬指示燈代表。
+ */
+export interface AtsScene {
+  kind: 'ats';
+  ats: string;              // 自動切換開關
+  nfb: [string, string];    // [常用電源 NFB1, 備用電源 NFB2]
+  lamps: { normal: string; standby: string; moving: string; gen: string };   // W、R、Y1、Y2
+  /** 狀態清單要列出的限時電驛與用途 */
+  timers?: { id: string; name: string }[];
+}
+
+/** 題目自訂的電源點：某個端子帶哪一相；nfb 有寫的話那只無熔線開關投入才有電 */
+export interface SourceDef { t: string; phase: 'A' | 'B' | 'C'; nfb?: string }
+/** 盤面上的附加外框（第二個箱體、箱體之間的導線管），純顯示 */
+export interface ExtraShape { kind: 'board' | 'pipe'; panel: PanelId; x: number; y: number; w: number; h: number; name?: string }
+
 export interface QuestionDef {
   id: string;
   /** 存檔版本（預設 2）：題目的端子／引接改到舊存檔對不上時加 1，舊的接線進度就不再載入 */
@@ -238,7 +263,7 @@ export interface QuestionDef {
   /** 單線圖（重繪，符號腳位綁實體端子；見 model/schematic.ts） */
   schematic?: SchDiagram;
   /** 場景動畫：電動機（預設；器具 id 省略則依 MCF／MCR／MCS／MCD、TR｜TR1、THRY、EMS 猜）或抽水泵（第三題） */
-  scene?: MotorScene | PumpScene | SumpScene | PressScene | DoorScene;
+  scene?: MotorScene | PumpScene | SumpScene | PressScene | DoorScene | AtsScene;
   /**
    * 參考接線裡屬於「考生要配的主線路」的步驟編號（第五題：變壓器電源側＋直流煞車）。
    * 有設定的題目可以切換成「主線路已接好」：這幾步的線先幫你接上並鎖住，只練控制電路。
@@ -246,4 +271,11 @@ export interface QuestionDef {
   mainSteps?: number[];
   /** TB1 位在主開關（NFB）的負載側（第四題：電源 → NFB3 → TB1 → NFB1／NFB2），NFB 沒投入時 TB1 沒電 */
   tb1AfterNfb?: boolean;
+  /**
+   * 自訂電源（第七題：常用、備用兩路電源各經 NFB1／NFB2，控制電源由考場從負載側引到 TB1）。
+   * 有設定就取代預設的「TB1 永遠有電＋NFB 負載側」，各只 NFB 可以分開投入。
+   */
+  sources?: SourceDef[];
+  /** 盤面附加外框：第二個箱體（ATS 盤）、PVC 導線管 */
+  extra?: ExtraShape[];
 }

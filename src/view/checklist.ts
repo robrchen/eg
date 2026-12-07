@@ -17,7 +17,10 @@ export function stepText(q: QuestionDef, st: SimAction): { kind: 'do' | 'see'; t
   const inst = (id: string) => q.devices.find(d => d.id === id);
   const name = (id: string) => inst(id)?.label ?? id;
   switch (st.do) {
-    case 'nfb': return { kind: 'do', text: `${st.on ? '投入' : '切離'} ${name('NFB')}（點器具板上的把手）`, dev: 'NFB' };
+    case 'nfb': {
+      const id = st.device ?? 'NFB', what = st.device ? inst(st.device)?.desc : undefined;
+      return { kind: 'do', text: `${st.on ? '投入' : '切離'} ${name(id)}${what ? `（${what}）` : '（點器具板上的把手）'}`, dev: id };
+    }
     case 'press': {
       const d = inst(st.device);
       const verb = d?.kind === 'LS' ? '壓一下' : d?.latch ? '按一下' : st.ms >= 1500 ? `按住 ${Math.round(st.ms / 1000)} 秒` : '按';

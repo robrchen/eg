@@ -15,7 +15,7 @@ export interface HudCallbacks {
   exportJSON(): void;
   importJSON(): void;
   toggleTimer(): void;
-  simNfb(on: boolean): void;
+  simNfb(on: boolean, id?: string): void;
   simTrip(devId: string, on: boolean): void;
   simTimer(sec: number): void;
   powerDip(): void;
@@ -47,7 +47,8 @@ export class Hud {
   private wireTab!: HTMLButtonElement;
   private guideMsg!: HTMLElement;
   private statusGrid!: HTMLElement;
-  private nfbBtn!: HTMLButtonElement;
+  /** NFB 按鈕：一般題目一顆（id 為空）；第七題兩路電源各一顆 */
+  private nfbBtns: [string | undefined, HTMLButtonElement][] = [];
   private tripBtns: [string, HTMLButtonElement][] = [];
   private timerLabel!: HTMLElement;
   /** 「主線路已接好」的切換鈕（選單一顆、導線分頁一顆），切換後一起更新文字 */
@@ -194,32 +195,38 @@ export class Hud {
     // 通電
     const s = mk('sim', '通電');
     const sRow = h('div', 'row');
-    this.nfbBtn = btn('投入 NFB', '', () => this.cb.simNfb(this.nfbBtn.dataset.on !== '1'));
-    sRow.appendChild(this.nfbBtn);
+    const split = !!this.q.sources;   // 第七題：NFB1（常用）、NFB2（備用）分開操作
+    const nfbIds: (string | undefined)[] = split ? [...new Set(this.q.sources!.flatMap(x => (x.nfb ? [x.nfb] : [])))] : [undefined];
+    for (const id of nfbIds) {
+      const b = btn(`投入 ${id ?? 'NFB'}`, '', () => this.cb.simNfb(b.dataset.on !== '1', id));
+      this.nfbBtns.push([id, b]); sRow.appendChild(b);
+    }
     for (const d of this.q.devices.filter(x => x.kind === 'THRY' || x.kind === 'THRY2')) {
       const b = btn(`${d.label ?? d.id} 跳脫`, '', () => this.cb.simTrip(d.id, b.dataset.on !== '1'));
       this.tripBtns.push([d.id, b]); sRow.appendChild(b);
     }
-    sRow.appendChild(btn('模擬瞬停 1 秒', '', () => this.cb.powerDip()));
+    if (!split) sRow.appendChild(btn('模擬瞬停 1 秒', '', () => this.cb.powerDip()));
     // 滑桿只調 Y-Δ 計時器；其他計時器（斷電延遲）用題目指定的秒數
-    const yd = this.q.devices.find(d => d.kind === 'TR' || d.kind === 'TRI')?.id ?? 'TR';
+    const yd = this.q.devices.find(d => d.kind === 'TR' || d.kind === 'TRI' || d.kind === 'TRN')?.id ?? 'TR';
     const fixed = this.q.devices.filter(d => d.timerSec !== undefined).map(d => `${d.id} ${d.timerSec} 秒`).join('、');
     this.timerLabel = h('label', 'inline', `${yd} 設定 ${this.store.state.timerSec} 秒`);
     const range = document.createElement('input');
     range.type = 'range'; range.min = '1'; range.max = '30'; range.value = String(this.store.state.timerSec);
     range.oninput = () => { this.cb.simTimer(Number(range.value)); this.timerLabel.textContent = `${yd} 設定 ${range.value} 秒`; };
     // 沒有計時器，或每一顆的秒數都由題目指定（滑桿調不到任何一顆）→ 不顯示滑桿
-    if (!this.q.devices.some(d => (d.kind === 'TR' || d.kind === 'TRI') && d.timerSec === undefined)) { this.timerLabel.style.display = 'none'; range.style.display = 'none'; }
+    if (!this.q.devices.some(d => (d.kind === 'TR' || d.kind === 'TRI' || d.kind === 'TRN') && d.timerSec === undefined)) { this.timerLabel.style.display = 'none'; range.style.display = 'none'; }
     this.statusGrid = h('div', 'status-grid');
     const pbs = this.q.devices.filter(d => d.kind === 'PB').map(d => d.id + (d.latch ? '（按一下自鎖）' : '')).join(' / ') + (this.q.devices.some(d => d.kind === 'COS') ? '；點 COS 旋鈕切換手動／自動' : '') + (this.q.devices.some(d => d.kind === 'BS') ? '；點浮球可用手抬起／放下' : '') + (this.q.scene?.kind === 'door' ? '；點箱外的光電開關切換有人／沒人；LS 由門自動帶動（可在場景關掉改成自己點）' : this.q.devices.some(d => d.kind === 'LS') ? '；按住 LS＝壓下柱塞（計數一次）' : '');
     // 看動作：這題的線已接好，說明怎麼操作、看懂之後從哪裡開始接
     this.demoBar = h('div', 'guide-step demo-bar', `<span class="n">看動作</span>　這題的線已經照參考接線<b>接好了</b>（鎖住不能改），先弄懂它怎麼動作再接線。
-      <ol><li>點器具板上的 <b>NFB 把手</b>送電</li><li>在操作面板按按鈕、切開關，看電驛、指示燈和下面的場景怎麼動</li><li>照下面的<b>動作檢查</b>一項一項做；勾「動作解說」會放慢並說明每一步的因果</li></ol>`);
+      <ol><li>${split ? '點 ATS 盤上的 <b>NFB1</b>（常用電源）、<b>NFB2</b>（備用電源）把手送電或停電' : '點器具板上的 <b>NFB 把手</b>送電'}</li><li>${split ? '看限時電驛、輔助電驛、ATS 和指示燈怎麼跟著動，下面的場景會畫出負載由哪一路供電' : '在操作面板按按鈕、切開關，看電驛、指示燈和下面的場景怎麼動'}</li><li>照下面的<b>動作檢查</b>一項一項做；勾「動作解說」會放慢並說明每一步的因果</li></ol>`);
     this.demoOwn = h('div', 'hint');
     const dRow = h('div', 'row');
     dRow.append(btn('看懂了，自己接線 ▶', 'small primary', () => this.cb.setMode('wire')), btn('照步驟引導接', 'small', () => this.cb.setMode('guide')));
     this.demoBar.append(this.demoOwn, dRow);
-    this.simHint = h('div', 'hint', `「看動作」或「通電測試」中，在操作面板按 ${pbs}；NFB 可點器具板上的把手。${fixed ? `<br>${fixed}（依電路圖設定）。` : ''}`);
+    this.simHint = h('div', 'hint', split
+      ? `「看動作」或「通電測試」中，用 ATS 盤上的 NFB1（常用電源）、NFB2（備用電源）把手模擬停電、復電。${fixed ? `<br>${fixed}（為了好練習設得比考場短）。` : ''}`
+      : `「看動作」或「通電測試」中，在操作面板按 ${pbs}；NFB 可點器具板上的把手。${fixed ? `<br>${fixed}（依電路圖設定）。` : ''}`);
     s.pane.append(this.demoBar, this.simHint, sRow, this.timerLabel, range, this.statusGrid);
     // 引導
     const g = mk('guide', '引導');
@@ -299,9 +306,12 @@ export class Hud {
     else this.guideMsg.innerHTML = `<span class="n">步驟 ${step.n} / ${this.q.teacherSteps.length}</span>　${step.text}<div class="next" data-next></div>`;
 
     if (sim) {
-      this.nfbBtn.dataset.on = sim.nfbOn ? '1' : '0';
-      this.nfbBtn.textContent = sim.nfbOn ? '切離 NFB' : '投入 NFB';
-      this.nfbBtn.classList.toggle('active', sim.nfbOn);
+      for (const [id, b] of this.nfbBtns) {
+        const on = id ? sim.nfbIs(id) : sim.nfbOn;
+        b.dataset.on = on ? '1' : '0';
+        b.textContent = `${on ? '切離' : '投入'} ${id ?? 'NFB'}`;
+        b.classList.toggle('active', on);
+      }
       for (const [id, b] of this.tripBtns) {
         const tripped = !!sim.state.get(id)?.tripped;
         const name = this.q.devices.find(d => d.id === id)?.label ?? id;
@@ -312,8 +322,8 @@ export class Hud {
       const snap = sim.snapshot();
       this.statusGrid.replaceChildren();
       for (const d of this.q.devices) {
-        if (!['MC', 'TR', 'TRF', 'KR', 'BZ', 'PL', 'RY', 'MR', 'LC', 'COS', 'FS', 'LC2', 'BS', 'MCP', 'CNT', 'TB4W', 'TRI', 'RY3', 'PH'].includes(d.kind)) continue;
-        const cls = d.kind === 'PL' ? `lamp${d.color === '#2ecc71' ? 'G' : d.color === '#f1c40f' ? 'Y' : 'R'}` : d.kind === 'BZ' ? 'bz' : '';
+        if (!['MC', 'TR', 'TRF', 'KR', 'BZ', 'PL', 'RY', 'MR', 'LC', 'COS', 'FS', 'LC2', 'BS', 'MCP', 'CNT', 'TB4W', 'TRI', 'TRN', 'RY3', 'PH', 'ATS'].includes(d.kind)) continue;
+        const cls = d.kind === 'PL' ? `lamp${d.color === '#2ecc71' ? 'G' : d.color === '#f1c40f' ? 'Y' : d.color === '#f4f4f2' ? 'W' : 'R'}` : d.kind === 'BZ' ? 'bz' : '';
         const name = d.label ?? d.id;
         const label = d.kind === 'KR' ? `KR ${snap[d.id] ? '正' : '反'}`
           : d.kind === 'MR' ? `${name} → ${snap[d.id] ? '2' : '1'}`
@@ -324,6 +334,7 @@ export class Hud {
           : d.kind === 'CNT' ? `${name} ${sim.state.get(d.id)?.count ?? 0}/${sim.presetOf(d)}`
           : d.kind === 'TB4W' ? '直流煞車'
           : d.kind === 'PH' ? `${name} ${snap[d.id] ? '有人' : ''}`
+          : d.kind === 'ATS' ? `${name} ${snap[`${d.id}.A`] ? '常用側' : snap[`${d.id}.B`] ? '備用側' : '切換中'}`
           : d.kind === 'FS' ? `${name} ${snap[d.id] ? '有水' : '無水'}`
           : name;
         this.statusGrid.appendChild(h('div', `cell ${cls} ${(d.kind === 'TB4W' ? snap[`${d.id}.brake`] : snap[d.id]) ? 'on' : ''}`, label));

@@ -52,7 +52,7 @@ export function buildRoles(q: QuestionDef, wires: Wire[]): Roles {
   })));
   const loads = els.filter(x => LOADS.has(x.e.kind)).flatMap(x => x.t.map(tid => ({ tid, dev: x.d, coil: x.e.kind === 'coil' })));
   const loadDevCount = new Set(loads.map(l => l.dev)).size;
-  const sources = ['TB1.A', 'TB1.B', 'TB1.C', 'NFB.A', 'NFB.B', 'NFB.C'];
+  const sources = q.sources?.map(s => s.t) ?? ['TB1.A', 'TB1.B', 'TB1.C', 'NFB.A', 'NFB.B', 'NFB.C'];
   const net = (skip: typeof els[number], closedIf: (y: typeof els[number]) => boolean) => {
     const uf = new UnionFind();
     for (const w of wires) uf.union(w.a, w.b);
@@ -143,7 +143,9 @@ export function groupStages(events: SimEvent[], q: QuestionDef, roles: Roles, wi
       const n = nameOf(q, action.dev);
       const why = action.reason ? `（${action.reason}）` : '';
       const inst = q.devices.find(d => d.id === action.dev);
-      const text = action.action === 'nfb' ? (action.on ? `投入 NFB${why}：R、S、T 三相送電` : `切離 NFB${why}：控制電源中斷`)
+      const what = inst?.desc ?? '';   // 第七題：NFB1＝常用電源、NFB2＝備用電源
+      const text = action.action === 'nfb' && q.sources ? (action.on ? `投入 ${n}${why}：${what || '這一路電源'}送電` : `切離 ${n}${why}：${what || '這一路電源'}停電`)
+        : action.action === 'nfb' ? (action.on ? `投入 NFB${why}：R、S、T 三相送電` : `切離 NFB${why}：控制電源中斷`)
         : action.action === 'level' ? `${q.scene?.kind === 'sump' ? '污水池' : '水塔'}水位${action.on ? '上升' : '下降'}到 ${action.reason ?? ''}${ph ? `：${ph}` : ''}`
         : action.action === 'switch' ? (inst?.kind === 'COS' ? `${n} 切到${action.on ? '自動 A' : '手動 M'}`
           : inst?.kind === 'BS' ? `${n} 浮球${action.on ? '抬起（仰角向上）' : '放下（仰角向下）'}`
@@ -185,7 +187,7 @@ function describe(d: DeviceInstance, cs: ContactEv[], ps: PowerEv[], ds: DeviceE
       if (coil?.on) return line(`${n} 線圈得電 → 動作${tail}`, 'on');
       if (coil) return line(`${n} 線圈失電 → 復歸${tail}`, 'off');
       break;
-    case 'TR': case 'TRI': {
+    case 'TR': case 'TRI': case 'TRN': {
       const parts: string[] = [];
       if (has('timer-start')) parts.push(`得電，開始計時 ${sec(has('timer-start')!.ms)} 秒`);
       if (has('timer-done')) parts.push(`計時 ${sec(has('timer-done')!.ms)} 秒到${tail}`);
@@ -221,6 +223,13 @@ function describe(d: DeviceInstance, cs: ContactEv[], ps: PowerEv[], ds: DeviceE
       if (coil?.on) return line(`${n} 線圈得電 → 動作${tail}`, 'on');
       if (coil) return line(`${n} 線圈失電 → 復歸${tail}`, 'off');
       break;
+    case 'ATS': {
+      const at = has('ats-a') ? '常用側' : has('ats-b') ? '備用側' : '';
+      if (at) return line(`${n} 切換機構轉到${at}${tail}`);
+      if (coil?.on) return line(`${n} 切換馬達 TM 得電，開始切換${tail}`, 'on');
+      if (coil) return line(`${n} 切換馬達 TM 失電，停在定位${tail}`, 'off');
+      break;
+    }
     case 'MR':
       if (has('ratchet')) return line(`${n} 線圈得電 → 棘輪翻轉一格（換另一台）${tail}`, 'on');
       if (coil && !coil.on) return line(`${n} 線圈失電（接點保持，等下一次脈衝）`, 'off');
@@ -288,7 +297,7 @@ function describe(d: DeviceInstance, cs: ContactEv[], ps: PowerEv[], ds: DeviceE
 export function stageTokens(s: Stage, withContacts = false): string[] {
   const out: string[] = [];
   for (const e of s.events) {
-    if (e.kind === 'action') out.push(e.action === 'nfb' ? `nfb:${e.on ? 'on' : 'off'}` : `${e.action}:${e.dev}`);
+    if (e.kind === 'action') out.push(e.action === 'nfb' ? `nfb:${e.on ? 'on' : 'off'}${e.dev === 'NFB' ? '' : ':' + e.dev}` : `${e.action}:${e.dev}`);
     else if (e.kind === 'power') out.push(`${e.key}${e.on ? '+' : '-'}`);
     else if (e.kind === 'device') out.push(`${e.dev}:${e.what}`);
     else if (e.kind === 'contact' && withContacts) out.push(`${e.key}=${e.closed ? 1 : 0}`);

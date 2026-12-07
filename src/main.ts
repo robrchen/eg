@@ -24,6 +24,7 @@ import { PumpScene } from './view/scenePump';
 import { SumpScene } from './view/sceneSump';
 import { PressScene } from './view/scenePress';
 import { DoorScene } from './view/sceneDoor';
+import { AtsScene } from './view/sceneAts';
 import { FloatWin } from './view/floatWin';
 import { computeProgress, type NetProgress, type Progress } from './model/schemProgress';
 
@@ -107,7 +108,7 @@ function makeBoard(): PanelView {
     middleClick: (tid, dev, x, y) => summonSchem(tid, dev, x, y),
     viewChanged: () => updateCard(),
     press: (dev, down) => { act(s => s.press(dev, down)); if (down && sim) sfx.click(); },
-    nfbToggle: () => { if (sim) { act(s => s.nfb(!s.nfbOn)); sfx.click(); } },
+    nfbToggle: id => { if (sim) { act(s => s.nfb(!s.nfbIs(id), undefined, id)); sfx.click(); } },
     thryTrip: (dev, on) => { if (sim) { act(s => s.trip(dev, on)); sfx.click(); toast(on ? `${dev} 跳脫（模擬過載）` : `${dev} 復歸`, on ? 'bad' : 'ok'); } },
   });
 }
@@ -141,6 +142,9 @@ const schemDev = (dev: string | null): string | null => {
 const preLinks = q.passThrough.filter(p => !p.a.startsWith('TB3.'));
 const toBody = new Map(preLinks.map(p => [p.b, p.a]));
 const toSmallTb = new Map(preLinks.map(p => [p.a, p.b]));
+/** 引接可能不只一層（第七題：ATS → ATS 盤 TB2 → 控制箱 TB1），一路追到底 */
+const chase = (m: Map<string, string>, t: string): string => { let x = t; for (let i = 0; i < 4 && m.has(x); i++) x = m.get(x)!; return x; };
+const bodyOf = (tid: string) => chase(toBody, tid);
 const refNets = referenceNets(teacherWiresOf(q), q.passThrough);
 /** 接線進度（每次導線變動重算）：節點四態與「符號目前認領哪一組端子」 */
 let prog: Progress | null = null;
@@ -155,8 +159,8 @@ function elemName(terms: string[]): string {
 }
 const schem = q.schematic ? new SchematicWindow(q.schematic, {
   netOf: tid => refNets.root(tid),
-  body: tid => toBody.get(tid) ?? tid,
-  color: dev => q.devices.find(d => d.id === dev)?.color,
+  body: tid => bodyOf(tid),
+  color: dev => { const c = q.devices.find(d => d.id === dev)?.color; return c === '#f4f4f2' ? '#7d848e' : c; },   // 白燈在白底圖上改用灰色
   elemName,
 }, {
   // 圖上滑到符號 → 面板上的器具與這個接點實際要接的端子（按鈕／燈是在引接小 TB 上接）
@@ -164,7 +168,7 @@ const schem = q.schematic ? new SchematicWindow(q.schematic, {
     if (!sym && !dev) { board.setSchemHighlight([]); return; }
     const d = sym?.dev ?? dev!;
     // 符號改認後，亮的是它實際對應的那組端子
-    const terms = sym ? sym.t.map(t => prog?.bind.get(t) ?? t).flatMap(t => [t, toSmallTb.get(t) ?? '']).filter(Boolean) : [];
+    const terms = sym ? sym.t.map(t => prog?.bind.get(t) ?? t).flatMap(t => [t, onBoard(t)]) : [];
     board.setSchemHighlight([d, `${d}_TB`], terms);
   },
   clickSym: dev => board.panToDevice(dev),
@@ -173,11 +177,22 @@ const schem = q.schematic ? new SchematicWindow(q.schematic, {
 const refPins = new Set(schem?.terminals() ?? []);
 /** 盤面端子 → 圖上的參考腳位（符號改認後的對應）；被換掉、目前沒有符號認領的那組接點回空字串（不對到任何節點） */
 function toRef(tid: string): string {
-  const b = toBody.get(tid) ?? tid;
-  return prog?.unbind.get(b) ?? (refPins.has(b) ? '' : tid);
+  // 往器具本體一層一層追：先碰到有符號認領的端子就用它
+  let b = tid;
+  for (let i = 0; i < 4; i++) {
+    const u = prog?.unbind.get(b); if (u !== undefined) return u;
+    if (refPins.has(b)) return '';
+    const n = toBody.get(b); if (!n) break;
+    b = n;
+  }
+  return tid;
 }
-const onBoard = (t: string) => toSmallTb.get(t) ?? t;
-const tn = (t: string) => `<b>${t}</b>${toSmallTb.has(t) ? '<small>（接在引接 TB）</small>' : ''}`;
+const onBoard = (t: string) => chase(toSmallTb, t);
+const tn = (t: string) => {
+  const b = onBoard(t);
+  const own = b.startsWith(`${t.slice(0, t.indexOf('.'))}_TB.`);   // 器具自己的引接小 TB
+  return `<b>${t}</b>${b === t ? '' : own ? '<small>（接在引接 TB）</small>' : `<small>（接在 ${b}）</small>`}`;
+};
 function netCaption(n: NetProgress): string {
   if (n.state === 'bad') {
     const parts: string[] = [];
@@ -567,7 +582,7 @@ const hud = new Hud(q, store, {
     inp.click();
   },
   toggleTimer: () => store.toggleTimer(),
-  simNfb: on => act(s => s.nfb(on)),
+  simNfb: (on, id) => act(s => s.nfb(on, undefined, id)),
   simTrip: (dev, on) => act(s => s.trip(dev, on)),
   // 模擬瞬時停電：NFB 切離 1 秒再投入
   powerDip: () => {
@@ -677,8 +692,10 @@ const scene = q.scene?.kind === 'pump'
     toggle: dev => { if (!sim) { toast('先切到通電測試'); return; } act(s => s.press(dev, true)); sfx.click(); },
     set: (dev, on) => { if (sim) act(s => s.setSwitch(dev, on)); },
   })
+  : q.scene?.kind === 'ats'
+  ? new AtsScene(q, { nfb: id => { if (sim) { act(s => s.nfb(!s.nfbIs(id), undefined, id)); sfx.click(); } else toast('先切到「看動作」或「通電測試」'); } })
   : new Scene(q);
-const sceneWin = new FloatWin(q.scene?.kind === 'pump' ? '場景：抽水泵與水塔' : q.scene?.kind === 'sump' ? '場景：污排水泵與污水池' : q.scene?.kind === 'press' ? '場景：沖床機與直流煞車' : q.scene?.kind === 'door' ? '場景：自動門' : '場景：電動機');
+const sceneWin = new FloatWin(q.scene?.kind === 'ats' ? '場景：常用／備用電源自動切換' : q.scene?.kind === 'pump' ? '場景：抽水泵與水塔' : q.scene?.kind === 'sump' ? '場景：污排水泵與污水池' : q.scene?.kind === 'press' ? '場景：沖床機與直流煞車' : q.scene?.kind === 'door' ? '場景：自動門' : '場景：電動機');
 scene.onFloat = () => sceneWin.toggle(scene.root);
 hud.mountTop('sim', scene.root);
 
@@ -761,6 +778,6 @@ if (store.state.mode === 'sim') store.state.mode = 'wire';
 if (store.demo) { startSim(); hud.showTab('sim'); if (isMobile()) mobileSide = 'drawer'; }
 applyMobileLayout();
 render();
-if (store.demo) toast('線已經接好：先點 NFB 把手送電，再按按鈕看動作', 'ok');
+if (store.demo) toast(q.sources ? '線已經接好：點 ATS 盤上的 NFB1（市電）、NFB2（發電機）把手，看它怎麼自動切換' : '線已經接好：先點 NFB 把手送電，再按按鈕看動作', 'ok');
 try { if (new URLSearchParams(location.search).has('drill')) openDrill(); } catch { /* ignore */ }
 setInterval(() => { if (store.timerRunning()) hud.render(sim); }, 1000);

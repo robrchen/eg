@@ -49,7 +49,7 @@ export function openDeviceDialog(d: DeviceInstance, deps: DialogDeps): void {
   form.appendChild(field('用途說明', desc, '顯示在資訊卡與器具庫'));
 
   let timerRange: HTMLInputElement | null = null, timerFollow: HTMLInputElement | null = null, timerNum: HTMLInputElement | null = null;
-  if (d.kind === 'TR' || d.kind === 'TRF' || d.kind === 'TRI') {
+  if (d.kind === 'TR' || d.kind === 'TRF' || d.kind === 'TRI' || d.kind === 'TRN') {
     const row = h('div', 'dlg-row');
     timerFollow = inputEl('checkbox', ''); timerFollow.checked = d.timerSec === undefined;
     const fl = h('label', 'inline'); fl.append(timerFollow, document.createTextNode(` 跟隨通電分頁的滑桿（目前 ${deps.defaultTimer} 秒）`));
