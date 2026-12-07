@@ -505,6 +505,28 @@ button { font-family: inherit; }
 .guide-step .n { color: var(--accent); font-weight: 800; }
 .guide-step .next { color: var(--text); font-size: 14px; margin-top: 6px; }
 .guide-step .next b { color: var(--accent-2); }
+/* 看動作：線已接好的示範說明（通電分頁最上面） */
+.demo-bar { border-left-color: var(--ok); font-size: 14px; margin-bottom: 10px; }
+.demo-bar[hidden] { display: none; }
+.demo-bar .n { color: var(--ok); }
+.demo-bar ol { margin: 6px 0 8px; padding-left: 1.4em; }
+.demo-bar .hint:empty { display: none; }
+.demo-bar .row { margin-top: 8px; }
+/* 動作檢查清單 */
+.checklist { margin-top: 12px; }
+.checklist .cl-head { justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.checklist .cl-see-mark { color: var(--ok); font-weight: 700; }
+.checklist details { background: var(--panel-2); border-radius: 8px; margin-top: 6px; }
+.checklist summary { cursor: pointer; padding: 8px 10px; font-size: 14px; font-weight: 700; line-height: 1.5; }
+.checklist details[open] summary { color: var(--accent); }
+.checklist ul { list-style: none; margin: 0; padding: 0 10px 8px; font-size: 13px; line-height: 1.6; }
+.checklist li { padding: 2px 0 2px 1.5em; position: relative; }
+.checklist li::before { position: absolute; left: .2em; }
+.checklist li.do::before { content: '▸'; color: var(--accent); }
+.checklist li.loc { cursor: pointer; }
+.checklist li.loc:hover { color: var(--accent-2); }
+.checklist li.see { color: var(--muted); margin-bottom: 4px; }
+.checklist li.see::before { content: '✔'; color: var(--ok); }
 input[type=range] { width: 100%; }
 label.inline { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 

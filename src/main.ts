@@ -15,6 +15,7 @@ import { sfx } from './view/sfx';
 import { showMenu, type MenuItem } from './view/contextMenu';
 import { SchematicWindow } from './view/schematic';
 import { Explainer } from './view/explain';
+import { buildChecklist } from './view/checklist';
 import { referenceNets } from './model/schematic';
 import { DrillView } from './drill/view';
 import { openDeviceDialog } from './view/deviceDialog';
@@ -55,7 +56,9 @@ function toast(msg: string, kind: 'ok' | 'bad' | '' = ''): void {
 }
 
 const isMobile = () => matchMedia('(max-width: 980px)').matches;
-const canWire = () => store.state.mode !== 'sim';
+/** 通電中（通電測試，或「看動作」的參考接線示範）：器具可以操作、不能拉線 */
+const simulating = () => store.state.mode === 'sim' || store.state.mode === 'demo';
+const canWire = () => !simulating();
 
 /* ---------- 端子資訊 ---------- */
 function terminalInfo(tid: string) {
@@ -301,7 +304,9 @@ function cancelPending(): void {
 }
 
 const LOCKED_MSG = '這條是預先接好的主線路；要自己接請到 ☰ 或導線分頁切換成「自己接」';
+const DEMO_MSG = '「看動作」是接好的參考接線，不能改；要自己接請切到「自由配線」';
 function removeWire(id: string): void {
+  if (store.demo) { sfx.error(); toast(DEMO_MSG, 'bad'); return; }
   if (store.isLocked(id)) { sfx.error(); toast(LOCKED_MSG, 'bad'); return; }
   undoStack.push([...store.state.wires]);
   store.removeWire(id);
@@ -369,6 +374,7 @@ function menuItems(kind: 'terminal' | 'wire' | 'device' | 'blank', id: string | 
 }
 
 function undo(): void {
+  if (store.demo) { toast(DEMO_MSG); return; }
   const prev = undoStack.pop();
   if (!prev) { toast('沒有可復原的步驟'); return; }
   store.setWires(prev);
@@ -456,10 +462,11 @@ function applyMobileLayout(): void {
 function setMode(m: Mode): void {
   pending = null;
   board.setPending(null); board.dimExcept(null);
-  if (m === 'sim') startSim(); else stopSim();
-  store.update({ mode: m, selectedWire: null });
+  stopSim();
+  store.setMode(m);   // 進出「看動作」會換盤面上的線，所以先換線再通電
+  if (simulating()) { startSim(); render(); }
   if (m === 'guide') { advanceGuide(); hud.showTab('guide'); }
-  if (m === 'sim') hud.showTab('sim');
+  if (simulating()) hud.showTab('sim');
   if (m === 'wire') hud.showTab('wires');
   if (isMobile()) showSide('drawer');
 }
@@ -527,15 +534,19 @@ function locate(terminals: string[]): void {
   setTimeout(() => { board.focusTerminal(t, 3.2); board.setHighlight([], terminals); }, 50);
 }
 function doGrade(): void {
+  if (store.demo) { toast('「看動作」是參考接線；切到「自由配線」自己接完再評審'); return; }
   const r = grade(q, store.state.wires, store.state.timerSec);
   if (r.pass) sfx.step(); else sfx.error();
   showReport(r, locate);
 }
 
+/** 整批換線（一鍵接線、重來、匯入）是配線的動作：正在看動作就先回到自由配線 */
+function leaveDemo(): void { if (store.demo) setMode('wire'); }
+
 /* ---------- HUD ---------- */
 const hud = new Hud(q, store, {
   setMode, grade: doGrade,
-  autoWire: () => { undoStack.push([...store.state.wires]); store.setWires(teacherWiresOf(q).map(w => ({ ...w }))); store.update({ guideStep: q.teacherSteps.length }); toast('已載入參考接線', 'ok'); },
+  autoWire: () => { leaveDemo(); undoStack.push([...store.state.wires]); store.setWires(teacherWiresOf(q).map(w => ({ ...w }))); store.update({ guideStep: q.teacherSteps.length }); toast('已載入參考接線', 'ok'); },
   showImage: which => { if (which === 'circuit' && schem) schem.toggle(); else showImage(q.images[which], which === 'circuit' ? '控制電路圖' : '器具位置圖'); },
   showLibrary,
   hoverWire: id => board.setHoverWire(id),
@@ -545,14 +556,14 @@ const hud = new Hud(q, store, {
     store.update({ selectedWire: id });
     board.focusTerminal(w.a, 2.6);
   },
-  resetAll: () => { if (confirm('清除所有導線與計時，重新開始？')) { undoStack.push([...store.state.wires]); store.resetAll(); toast('已重來'); } },
+  resetAll: () => { if (confirm('清除所有導線與計時，重新開始？')) { leaveDemo(); undoStack.push([...store.state.wires]); store.resetAll(); toast('已重來'); } },
   exportJSON: () => {
     const blob = new Blob([store.exportJSON()], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${q.id}-wires.json`; a.click();
   },
   importJSON: () => {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json';
-    inp.onchange = async () => { const f = inp.files?.[0]; if (!f) return; try { undoStack.push([...store.state.wires]); const ovr = store.importJSON(await f.text()); if (ovr) for (const d of q.devices) board.redrawDevice(d.id); toast('匯入完成', 'ok'); } catch (e) { toast(`匯入失敗：${(e as Error).message}`, 'bad'); } };
+    inp.onchange = async () => { const f = inp.files?.[0]; if (!f) return; try { leaveDemo(); undoStack.push([...store.state.wires]); const ovr = store.importJSON(await f.text()); if (ovr) for (const d of q.devices) board.redrawDevice(d.id); toast('匯入完成', 'ok'); } catch (e) { toast(`匯入失敗：${(e as Error).message}`, 'bad'); } };
     inp.click();
   },
   toggleTimer: () => store.toggleTimer(),
@@ -586,7 +597,11 @@ const hud = new Hud(q, store, {
   undo,
   openDrill,
 });
-/* ---------- 動作解說（通電測試分頁） ---------- */
+/* ---------- 動作檢查清單、動作解說（通電分頁） ---------- */
+hud.mount('sim', buildChecklist(q, {
+  locate: dev => { board.panToDevice(dev); board.markDevices([dev], 'ex-on', 1400); },
+  restart: () => { if (simulating()) { setMode(store.state.mode); toast('已回到初始狀態：先投入 NFB', 'ok'); } else toast('先切到「看動作」或「通電測試」'); },
+}));
 const explain = new Explainer(q, board, schem);
 hud.mount('sim', explain.el);
 
@@ -699,10 +714,11 @@ store.on(render);
 /* ---------- 練習模式（全螢幕，不動接線狀態） ---------- */
 let drill: DrillView | null = null;
 function openDrill(): void {
-  if (store.state.mode === 'sim') setMode('wire');   // 通電中先停掉模擬（蜂鳴器、解說）
+  // 通電中先停掉模擬（蜂鳴器、解說）；看動作只是暫停，關掉練習再接著通電
+  if (store.state.mode === 'sim') setMode('wire'); else if (store.demo) stopSim();
   if (pending) cancelPending();
   hideTooltip();
-  drill ??= new DrillView({ q, onClose: () => render() });
+  drill ??= new DrillView({ q, onClose: () => { if (store.demo && !sim) startSim(); render(); } });
   drill.open();
 }
 
@@ -741,7 +757,10 @@ window.addEventListener('resize', applyMobileLayout);
 
 /* ---------- 啟動 ---------- */
 if (store.state.mode === 'sim') store.state.mode = 'wire';
+// 還沒接過線的題目從「看動作」開始：線已接好，直接通電讓人操作
+if (store.demo) { startSim(); hud.showTab('sim'); if (isMobile()) mobileSide = 'drawer'; }
 applyMobileLayout();
 render();
+if (store.demo) toast('線已經接好：先點 NFB 把手送電，再按按鈕看動作', 'ok');
 try { if (new URLSearchParams(location.search).has('drill')) openDrill(); } catch { /* ignore */ }
 setInterval(() => { if (store.timerRunning()) hud.render(sim); }, 1000);

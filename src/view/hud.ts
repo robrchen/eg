@@ -61,6 +61,9 @@ export class Hud {
   private miniMode!: HTMLElement;
   private miniNext!: HTMLElement;
   private soundBtn!: HTMLButtonElement;
+  private demoBar!: HTMLElement;
+  private demoOwn!: HTMLElement;
+  private simHint!: HTMLElement;
 
   constructor(private q: QuestionDef, private store: Store, private cb: HudCallbacks) {
     this.buildToolbar(document.getElementById('toolbar')!);
@@ -92,8 +95,12 @@ export class Hud {
   private buildToolbar(root: HTMLElement): void {
     root.appendChild(h('span', 'title', this.q.title));
     const seg = h('div', 'seg');
-    for (const [m, label] of [['wire', '自由配線'], ['guide', '步驟引導'], ['sim', '通電測試']] as [Mode, string][]) {
-      const b = document.createElement('button'); b.textContent = label; b.onclick = () => this.cb.setMode(m);
+    const tips: Record<Mode, string> = {
+      demo: '線已經接好的示範：直接送電、操作器具，先弄懂這題怎麼動作',
+      wire: '自己拉線', guide: '照參考接線一步一步接', sim: '用你自己接的線通電測試',
+    };
+    for (const [m, label] of [['demo', '看動作'], ['wire', '自由配線'], ['guide', '步驟引導'], ['sim', '通電測試']] as [Mode, string][]) {
+      const b = document.createElement('button'); b.textContent = label; b.title = tips[m]; b.onclick = () => this.cb.setMode(m);
       this.modeBtns.set(m, b); seg.appendChild(b);
     }
     root.appendChild(seg);
@@ -205,7 +212,15 @@ export class Hud {
     if (!this.q.devices.some(d => (d.kind === 'TR' || d.kind === 'TRI') && d.timerSec === undefined)) { this.timerLabel.style.display = 'none'; range.style.display = 'none'; }
     this.statusGrid = h('div', 'status-grid');
     const pbs = this.q.devices.filter(d => d.kind === 'PB').map(d => d.id + (d.latch ? '（按一下自鎖）' : '')).join(' / ') + (this.q.devices.some(d => d.kind === 'COS') ? '；點 COS 旋鈕切換手動／自動' : '') + (this.q.devices.some(d => d.kind === 'BS') ? '；點浮球可用手抬起／放下' : '') + (this.q.scene?.kind === 'door' ? '；點箱外的光電開關切換有人／沒人；LS 由門自動帶動（可在場景關掉改成自己點）' : this.q.devices.some(d => d.kind === 'LS') ? '；按住 LS＝壓下柱塞（計數一次）' : '');
-    s.pane.append(h('div', 'hint', `切到「通電測試」模式後，在操作面板按 ${pbs}；NFB 可點器具板上的把手。${fixed ? `<br>${fixed}（依電路圖設定）。` : ''}`), sRow, this.timerLabel, range, this.statusGrid);
+    // 看動作：這題的線已接好，說明怎麼操作、看懂之後從哪裡開始接
+    this.demoBar = h('div', 'guide-step demo-bar', `<span class="n">看動作</span>　這題的線已經照參考接線<b>接好了</b>（鎖住不能改），先弄懂它怎麼動作再接線。
+      <ol><li>點器具板上的 <b>NFB 把手</b>送電</li><li>在操作面板按按鈕、切開關，看電驛、指示燈和下面的場景怎麼動</li><li>照下面的<b>動作檢查</b>一項一項做；勾「動作解說」會放慢並說明每一步的因果</li></ol>`);
+    this.demoOwn = h('div', 'hint');
+    const dRow = h('div', 'row');
+    dRow.append(btn('看懂了，自己接線 ▶', 'small primary', () => this.cb.setMode('wire')), btn('照步驟引導接', 'small', () => this.cb.setMode('guide')));
+    this.demoBar.append(this.demoOwn, dRow);
+    this.simHint = h('div', 'hint', `「看動作」或「通電測試」中，在操作面板按 ${pbs}；NFB 可點器具板上的把手。${fixed ? `<br>${fixed}（依電路圖設定）。` : ''}`);
+    s.pane.append(this.demoBar, this.simHint, sRow, this.timerLabel, range, this.statusGrid);
     // 引導
     const g = mk('guide', '引導');
     this.guideMsg = h('div', 'guide-step');
@@ -215,6 +230,7 @@ export class Hud {
     // 說明
     const help = mk('help', '說明');
     help.pane.append(h('div', 'hint', `
+      <b>看動作</b>：還沒接過線的題目會先進「看動作」——線已照參考接線接好並鎖住，直接送電、按按鈕，照通電分頁的「動作檢查」做一遍，弄懂動作再切到自由配線；你自己接的線不受影響。<br>
       <b>拉線</b>：點一個端子 → 再點另一端子（同一面板內）。器具板與操作面板之間必經 TB3 ↔ TB4 過門線（已配妥）。<br>
       <b>連續拉線</b>：接完一條，終點自動當下一條的起點，一路跳接下去；右鍵、Esc 或點空白處結束（☰ 選單可關）。<br>
       <b>磁吸</b>：拉線中游標靠近端子就會吸過去（綠圈＋提示框顯示是哪個端子），不必點中螺絲，全景下也能接。<br>
@@ -232,8 +248,8 @@ export class Hud {
 
   /** 在某個分頁掛上獨立的區塊（不會被 render() 重建，例：動作解說時間軸） */
   mount(paneKey: string, el: HTMLElement): void { this.panes.get(paneKey)?.appendChild(el); }
-  /** 放在分頁最上面（場景放在通電分頁的控制列之前） */
-  mountTop(paneKey: string, el: HTMLElement): void { this.panes.get(paneKey)?.prepend(el); }
+  /** 放在分頁最上面（場景放在通電分頁的控制列之前；通電分頁最上面固定是「看動作」的說明） */
+  mountTop(paneKey: string, el: HTMLElement): void { if (paneKey === 'sim') this.demoBar.after(el); else this.panes.get(paneKey)?.prepend(el); }
 
   showTab(key: string): void {
     for (const [k, b] of this.tabs) b.classList.toggle('active', k === key);
@@ -253,7 +269,10 @@ export class Hud {
     this.miniWires.innerHTML = `<b>${s.wires.length}</b><small>線</small>`;
     this.miniTimer.textContent = this.timerEl.textContent;
     this.miniTimer.classList.toggle('low', remain < 10 * 60000);
-    this.miniMode.textContent = { wire: '配線', guide: '引導', sim: '通電' }[s.mode];
+    this.miniMode.textContent = { demo: '示範', wire: '配線', guide: '引導', sim: '通電' }[s.mode];
+    const demo = s.mode === 'demo';
+    this.demoBar.hidden = !demo;
+    if (demo) { const n = this.store.ownCount; this.demoOwn.textContent = n ? `你自己接的 ${n} 條線還在，切回「自由配線」就會回來。` : ''; }
     if (s.mode !== 'guide') this.miniNext.textContent = '';
     this.wireList.replaceChildren();
     if (!s.wires.length) this.wireList.appendChild(h('li', '', '<span class="tag">尚無導線</span>'));
@@ -262,7 +281,7 @@ export class Hud {
       li.className = w.id === s.selectedWire ? 'sel' : '';
       li.innerHTML = `<span><span class="tag">${w.panel === 'device' ? '器' : '操'}</span><b>${w.a}</b> ↔ <b>${w.b}</b></span>`;
       if (this.cb.wireLocked(w.id)) {
-        const lock = h('span', 'lock', '🔒'); lock.title = '預先接好的主線路（鎖住）';
+        const lock = h('span', 'lock', '🔒'); lock.title = s.mode === 'demo' ? '看動作：參考接線（鎖住）' : '預先接好的主線路（鎖住）';
         li.appendChild(lock);
       } else {
         const del = h('span', 'del', '✕'); del.title = '刪除';
@@ -311,7 +330,7 @@ export class Hud {
       }
       if (sim.shortCircuit) { const c = h('div', 'cell on', '短路！D-F 燒斷'); c.style.cssText = 'grid-column: span 3; background:#6b2323; border-color:#ff5c5c'; this.statusGrid.appendChild(c); }
     } else {
-      this.statusGrid.replaceChildren(h('div', 'hint', '尚未通電。切到「通電測試」模式。'));
+      this.statusGrid.replaceChildren(h('div', 'hint', '尚未通電。切到「看動作」（參考接線）或「通電測試」（你接的線）。'));
     }
   }
 

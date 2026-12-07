@@ -1,11 +1,12 @@
 import type { DeviceInstance, PanelId, QuestionDef, Wire } from './model/types';
-import { mainWiresOf, withMainWires, withoutMainWires } from './model/questions/common';
+import { mainWiresOf, teacherWiresOf, withMainWires, withoutMainWires } from './model/questions/common';
 
 /** 器具設定視窗可改的欄位（只動外觀與動作參數，不動腳位） */
 export type DeviceOverride = Partial<Pick<DeviceInstance, 'label' | 'desc' | 'color' | 'timerSec' | 'latch'>>;
 const OVR_KEYS = ['label', 'desc', 'color', 'timerSec', 'latch'] as const;
 
-export type Mode = 'wire' | 'guide' | 'sim';
+/** demo＝看動作：盤面換成接好的參考接線（唯讀）直接通電操作，先弄懂這題怎麼動作再接線 */
+export type Mode = 'demo' | 'wire' | 'guide' | 'sim';
 
 export interface AppState {
   wires: Wire[];
@@ -30,6 +31,17 @@ export class Store {
   private listeners = new Set<Listener>();
   private key: string;
   private seq = 0;
+  /**
+   * 「看動作」中，盤面（state.wires）是參考接線，使用者自己接的線先收在這裡，離開時放回去；null＝不在看動作。
+   * 所有改線、存檔都走 mine，所以看動作不會動到自己的進度。
+   */
+  private own: Wire[] | null = null;
+  private get mine(): Wire[] { return this.own ?? this.state.wires; }
+  private set mine(w: Wire[]) { if (this.own !== null) this.own = w; else this.state.wires = w; }
+  /** 正在看動作（盤面是鎖住的參考接線） */
+  get demo(): boolean { return this.own !== null; }
+  /** 自己接了幾條線（看動作時盤面上的參考接線不算） */
+  get ownCount(): number { return this.mine.length; }
 
   constructor(readonly q: QuestionDef) {
     this.mainIds = new Set(mainWiresOf(q).map(w => w.id));
@@ -41,6 +53,22 @@ export class Store {
     for (const d of q.devices) this.baseline.set(d.id, Object.fromEntries(OVR_KEYS.map(k => [k, d[k]])) as DeviceOverride);
     this.load();
     for (const id of Object.keys(this.overrides)) this.applyOverride(id);
+    // 還沒開始接線（盤面空白，預先接好的主線路不算）→ 先看動作；已經有進度就接著配線
+    if (!withoutMainWires(q, this.state.wires).length) this.enterDemo();
+  }
+
+  private enterDemo(): void {
+    if (this.own !== null) return;
+    this.own = this.state.wires;
+    this.state.wires = teacherWiresOf(this.q).map(w => ({ ...w }));
+    this.state.mode = 'demo';
+  }
+  /** 切換模式；進出「看動作」時把盤面換成參考接線／換回自己的線 */
+  setMode(m: Mode): void {
+    if (m === 'demo') this.enterDemo();
+    else if (this.own !== null) { this.state.wires = this.own; this.own = null; }
+    this.state.mode = m; this.state.selectedWire = null;
+    this.save(); this.emit();
   }
 
   /** 設定（或清除：patch 為 null）某器具的覆寫，並套到 q.devices */
@@ -71,31 +99,31 @@ export class Store {
 
   addWire(a: string, b: string, panel: PanelId): Wire {
     const w: Wire = { id: `w${Date.now().toString(36)}${(this.seq++).toString(36)}`, a, b, panel };
-    this.state.wires = [...this.state.wires, w];
+    this.mine = [...this.mine, w];
     if (this.state.startedAt === null && this.state.elapsedBefore === 0) this.state.startedAt = Date.now();
     this.save(); this.emit();
     return w;
   }
 
   removeWire(id: string): void {
-    this.state.wires = this.state.wires.filter(w => w.id !== id);
+    this.mine = this.mine.filter(w => w.id !== id);
     if (this.state.selectedWire === id) this.state.selectedWire = null;
     this.save(); this.emit();
   }
 
-  setWires(wires: Wire[]): void { this.state.wires = this.fixMain(wires); this.state.selectedWire = null; this.save(); this.emit(); }
+  setWires(wires: Wire[]): void { this.mine = this.fixMain(wires); this.state.selectedWire = null; this.save(); this.emit(); }
 
   /** 這題能不能切換「主線路已接好」 */
   get hasMain(): boolean { return !!this.q.mainSteps?.length; }
-  /** 主線路已接好時，預先接上的那幾條線不能刪 */
-  isLocked(id: string): boolean { return this.state.mainDone && this.mainIds.has(id); }
+  /** 主線路已接好時，預先接上的那幾條線不能刪；看動作時整盤參考接線都不能動 */
+  isLocked(id: string): boolean { return this.own !== null || (this.state.mainDone && this.mainIds.has(id)); }
   private mainIds: Set<string> = new Set();
   /** 主線路已接好時，任何一次整批換線（復原、匯入、重來）之後都要保持那幾條線在 */
   private fixMain(wires: Wire[]): Wire[] { return this.hasMain && this.state.mainDone ? withMainWires(this.q, wires) : wires; }
   setMainDone(on: boolean): void {
     if (!this.hasMain || on === this.state.mainDone) return;
     this.state.mainDone = on;
-    this.state.wires = on ? withMainWires(this.q, this.state.wires) : withoutMainWires(this.q, this.state.wires);
+    this.mine = on ? withMainWires(this.q, this.mine) : withoutMainWires(this.q, this.mine);
     this.state.selectedWire = null;
     this.save(); this.emit();
   }
@@ -111,14 +139,14 @@ export class Store {
     this.save(); this.emit();
   }
   resetAll(): void {
-    this.state.wires = this.fixMain([]); this.state.guideStep = 0; this.state.startedAt = null; this.state.elapsedBefore = 0; this.state.selectedWire = null;
+    this.mine = this.fixMain([]); this.state.guideStep = 0; this.state.startedAt = null; this.state.elapsedBefore = 0; this.state.selectedWire = null;
     this.save(); this.emit();
   }
 
   save(): void {
     try {
-      const { wires, guideStep, timerSec, elapsedBefore, startedAt, panel, mode, mainDone } = this.state;
-      localStorage.setItem(this.key, JSON.stringify({ wires, guideStep, timerSec, elapsedBefore, startedAt, panel, mode, mainDone, overrides: this.overrides }));
+      const { guideStep, timerSec, elapsedBefore, startedAt, panel, mode, mainDone } = this.state;
+      localStorage.setItem(this.key, JSON.stringify({ wires: this.mine, guideStep, timerSec, elapsedBefore, startedAt, panel, mode, mainDone, overrides: this.overrides }));
     } catch { /* ignore */ }
   }
   load(): void {
@@ -131,11 +159,11 @@ export class Store {
       Object.assign(this.state, d);
       this.state.mainDone = !!this.state.mainDone && this.hasMain;
       this.state.wires = this.fixMain(this.state.wires);
-      if (this.state.mode === 'sim') this.state.mode = 'wire';
+      if (this.state.mode !== 'guide') this.state.mode = 'wire';   // 通電／看動作不延續到下一次開啟
     } catch { /* ignore */ }
   }
 
-  exportJSON(): string { return JSON.stringify({ question: this.q.id, wires: this.state.wires, overrides: this.overrides }, null, 2); }
+  exportJSON(): string { return JSON.stringify({ question: this.q.id, wires: this.mine, overrides: this.overrides }, null, 2); }
   /** 匯入接線（與器具設定）；回傳是否有帶器具設定（呼叫端要重畫器具） */
   importJSON(text: string): boolean {
     const d = JSON.parse(text);
