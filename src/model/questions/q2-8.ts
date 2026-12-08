@@ -77,9 +77,9 @@ const teacherSteps: TeacherStep[] = [
   { n: 25, text: 'AS/A1 → 安培計', chain: 'TB10.4 > TB12.1' },
   { n: 26, text: '共同回線：安培計 → AS/A2 → ⊘6 → CT2 的 ℓ → CT1 的 ℓ', chain: 'TB12.2 > TB10.5 > ⊘6 > TB6.9 > TB6.6' },
   { n: 27, text: '設備接地：控制箱 G 端子板 → E（5.5mm² 綠線）', chain: 'G_BAR.G1 > E.E1' },
-  { n: 28, text: '負載外殼接地：TB2/G → G 端子板', chain: 'TB2.G > G_BAR.G2' },
-  { n: 29, text: '比流器外殼接地：TB6/G → G 端子板', chain: 'TB6.10 > G_BAR.G3' },
-  { n: 30, text: '比壓器外殼接地：TB7/G → G 端子板', chain: 'TB7.14 > G_BAR.G4' },
+  { n: 28, text: '負載外殼接地：TB2/G → G 端子板（5.5mm² 綠線）', chain: 'TB2.G > G_BAR.G2' },
+  { n: 29, text: '比流器外殼接地：TB6/G → G 端子板（5.5mm² 綠線）', chain: 'TB6.10 > G_BAR.G3' },
+  { n: 30, text: '比壓器外殼接地：TB7/G → G 端子板（5.5mm² 綠線）', chain: 'TB7.14 > G_BAR.G4' },
   { n: 31, text: '比壓器二次側接地（2mm² 綠線）：P2（PT2 的 110V 那一格）→ G 端子板', chain: 'TB7.17 > G_BAR.G5' },
   { n: 32, text: '比流器二次側接地（2mm² 綠線）：共同回線（CT1 的 ℓ）→ G 端子板', chain: 'TB6.6 > G_BAR.G3' },
 ];
@@ -151,6 +151,8 @@ export const Q2_8: QuestionDef = {
   ],
   timerDefaultSec: 5,
   teacherSteps,
+  // 接地線線徑依官方材料表（應檢人檢定用材料的綠線與「設備接地線用」O 型壓接端子）
+  groundMm2: { E: 5.5, TB2: 5.5, 'TB6.10': 5.5, 'TB7.14': 5.5, default: 2 },
   mainSteps: R(5, 1),
   images: { circuit: circuitImg, layout: layoutImg },
   schematic: Q2_8_SCHEMATIC,

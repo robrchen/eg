@@ -50,7 +50,8 @@ describe('第二站第六題 題目資料', () => {
   });
 
   it('沒接光電配線板的接地線 → 重大缺點', () => {
-    const w = ref.filter(x => !(x.a === 'TB5.12' && x.b === 'G_BAR.G3'));
+    const w = ref.filter(x => !(x.a === 'TB5.12' && x.b === 'G_BAR.G1'));
+    expect(w.length).toBe(ref.length - 1);
     expect(structuralChecks(q, w).major.some(f => f.text.includes('接地'))).toBe(true);
   });
 

@@ -71,7 +71,9 @@ const teacherSteps: TeacherStep[] = [
   { n: 21, text: 'BS1（高水位）：TB7/BS1 → TB5/E1', chain: 'TB7.2 > TB5.8' },
   { n: 22, text: 'BS2（異常水位）：TB7/BS2 → TB5/E4', chain: 'TB7.4 > TB5.11' },
   { n: 23, text: 'E3 接地：TB5/E3 → G 端子板（2mm² 綠線）', chain: 'TB5.10 > G_BAR.G3' },
-  { n: 24, text: '設備接地：G 端子板 → E（5.5mm² 綠線）', chain: 'G_BAR.G4 > E.E1' },
+  { n: 24, text: '電動機 M1 設備接地：TB2/G → G 端子板（3.5mm² 綠線）', chain: 'TB2.G > G_BAR.G2' },
+  { n: 25, text: '電動機 M2 設備接地：TB6/G → G 端子板（3.5mm² 綠線）', chain: 'TB6.G > G_BAR.G1' },
+  { n: 26, text: '控制箱設備接地：G 端子板 → E（5.5mm² 綠線）', chain: 'G_BAR.G4 > E.E1' },
 ];
 
 const NFB_BRANCH = '3P, 220V, 50AF, 30AT, IC 5kA';
@@ -107,9 +109,9 @@ export const Q2_4: QuestionDef = {
     place('LC2', 'LC', 'device', 258, 368, { label: '61F-G2', desc: '液面控制器：U1 高水位起動、U2 異常水位並列' }),
     place('TB12', 'TB5', 'device', 255, 470, { label: 'TB5（61F-G2 引接）' }),
     place('TB16', 'TB3', 'device', 437, 145),
-    // 底排：TB2、TB6（主電路，僅顯示）、TB7、G
-    place('TB4M', 'TB2', 'device', 27, 630, { display: true, desc: 'M1' }),
-    place('TB4M', 'TB6', 'device', 197, 630, { display: true, desc: 'M2' }),
+    // 底排：TB2、TB6（主電路已配妥，G 格的外殼接地由考生接）、TB7、G
+    place('TB4M', 'TB2', 'device', 27, 630, { desc: 'M1' }),
+    place('TB4M', 'TB6', 'device', 197, 630, { desc: 'M2' }),
     place('TBM4', 'TB7', 'device', 368, 636, { label: 'TB7（浮球開關引接）' }),
     place('GBAR', 'G_BAR', 'device', 430, 640, { label: 'G' }),
     // 控制箱外：接地極 E、污水池的水銀浮球開關
@@ -155,6 +157,8 @@ export const Q2_4: QuestionDef = {
   passThrough,
   timerDefaultSec: 5,
   teacherSteps,
+  // 接地線線徑依官方材料表（應檢人檢定用材料的綠線與「設備接地線用」O 型壓接端子）
+  groundMm2: { E: 5.5, TB2: 3.5, TB6: 3.5, default: 2 },
   images: { circuit: circuitImg, layout: layoutImg },
   schematic: Q2_4_SCHEMATIC,
   scene: { kind: 'sump', pumps: ['MC1', 'MC2'], thry: ['THRY1', 'THRY2'], bs: ['BS1', 'BS2'], lc: 'LC', apn: 'APN', cos: 'COS', x: 'X' },

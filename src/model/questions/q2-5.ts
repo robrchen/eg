@@ -74,7 +74,8 @@ const teacherSteps: TeacherStep[] = [
   { n: 25, text: '直流煞車（藍）：TB5(−) → MCB 主接點', chain: 'TB5.1 > MCB.T' },
   { n: 26, text: '直流煞車（藍）：MCB 主接點 → D-F2', chain: 'MCB.W > DF2.上' },
   { n: 27, text: '直流煞車（藍）：D-F2 → TB2/W', chain: 'DF2.下 > TB2.W' },
-  { n: 28, text: '設備接地：G 端子板 → E（2mm² 綠線）', chain: 'G_BAR.G2 > E.E1' },
+  { n: 28, text: '電動機設備接地：TB2/G → G 端子板（2mm² 綠線）', chain: 'TB2.G > G_BAR.G1' },
+  { n: 29, text: '控制箱設備接地：G 端子板 → E（2mm² 綠線）', chain: 'G_BAR.G2 > E.E1' },
 ];
 
 const MC_SPEC = 'AC 220V 2.2kW (3HP), coil 220V, 3P, 輔助接點 2a2b';
@@ -145,6 +146,8 @@ export const Q2_5: QuestionDef = {
   passThrough,
   timerDefaultSec: 5,
   teacherSteps,
+  // 接地線線徑依官方材料表（應檢人檢定用材料的綠線與「設備接地線用」O 型壓接端子）
+  groundMm2: { E: 2, TB2: 2 },
   mainSteps: [19, 20, 21, 22, 23, 24, 25, 26, 27],
   images: { circuit: circuitImg, layout: layoutImg },
   schematic: Q2_5_SCHEMATIC,

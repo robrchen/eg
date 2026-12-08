@@ -145,6 +145,8 @@ export const Q2_7: QuestionDef = {
   sources: [...abc('TB5'), ...abc('TB6'), ...abc('NFB1', 'NFB1'), ...abc('NFB2', 'NFB2')],
   timerDefaultSec: 5,
   teacherSteps,
+  // 接地線線徑依官方材料表（應檢人檢定用材料的綠線與「設備接地線用」O 型壓接端子）
+  groundMm2: { E: 3.5, E2: 3.5 },
   images: { circuit: circuitImg, layout: layoutImg },
   schematic: Q2_7_SCHEMATIC,
   scene: {

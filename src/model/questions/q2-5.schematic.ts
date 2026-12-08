@@ -60,6 +60,9 @@ export const Q2_5_SCHEMATIC: SchDiagram = {
     { id: 'cntOut', dev: 'CNT', kind: 'no', x: 1560, y: 130, t: ['CNT.c', 'CNT.a'], label: '計數器', note: 'c-a' },
     { id: 'x2Coil', dev: 'X2', kind: 'coil', x: 1560, y: 630, t: ['X2.2', 'X2.7'], note: '2-7' },
     { id: 'tr2Coil', dev: 'TR2', kind: 'coil', x: 1620, y: 630, t: ['TR2.2', 'TR2.7'], note: '2-7' },
+    // 電動機設備接地：TB 的 G 格（下排已引到電動機外殼）→ G 端子板，由考生配線
+    { id: 'gMT', dev: 'TB2', kind: 'term', x: 54, y: 500, t: ['TB2.G'], label: 'TB2 G' },
+    { id: 'gMB', dev: 'G_BAR', kind: 'term', x: 54, y: 530, t: ['G_BAR.G1'], label: 'G 端子板' },
   ],
   wires: [
     // NFB/R、NFB/T（保險絲之前）
@@ -92,6 +95,8 @@ export const Q2_5_SCHEMATIC: SchDiagram = {
     [[1380, 240], [1450, 240], [1450, 280]], [[1450, 320], [1450, 380]],
     [[1560, P], [1560, 110]], [[1560, 150], [1560, 610]], [[1560, 560], [1620, 560], [1620, 610]],
     [[1560, 650], [1560, N0]], [[1620, 650], [1620, N0]],
+    // 電動機設備接地
+    [[54, 500], [54, 530]],
   ],
   main: {
     syms: [
@@ -125,7 +130,8 @@ export const Q2_5_SCHEMATIC: SchDiagram = {
 <path d="M110,110 H230" class="sch-link"/>
 <rect x="75" y="418" width="170" height="24" class="sch-box"/><text x="252" y="435" class="sch-lbl">TB2</text>
 <text x="160" y="550" class="sch-sm" text-anchor="middle">3HP 沖床機電動機</text>
-<path d="M138,500 H122 V516 M114,516 H130 M117,520 H127 M120,524 H124" class="sch-deco"/>
+<path d="M138,500 H54" class="sch-deco"/>
+<path d="M54,530 V540 M46,540 H62 M49,544 H59 M52,548 H56" class="sch-gnd"/>
 <text x="170" y="600" class="sch-sm" text-anchor="middle">右邊兩塊由考生配線：</text>
 <text x="170" y="616" class="sch-sm" text-anchor="middle">變壓器電源側（黑）、直流煞車（藍）接到 TB2 的 U、W</text>
 <text x="170" y="632" class="sch-sm" text-anchor="middle">控制電路（黃）</text>`,

@@ -128,6 +128,21 @@ export function isFloatLead(ctx: GroundCtx, tid: string): boolean {
   const link = ctx.passThrough.find(p => (p.a === tid || p.b === tid) && !p.a.startsWith('TB3.'));
   return !!link && kindOf(link.a === tid ? link.b : link.a) === 'BS';
 }
+/**
+ * 接地線的線徑（mm²）：依題目的 groundMm2，鍵是接地線「不在 G 端子板上」那一端的端子（TB7.6）或器具（TB2、E），
+ * 都沒有就用 default；題目沒給回 null。
+ */
+export function groundMm2(q: { devices: DeviceInstance[]; groundMm2?: Record<string, number> }, w: { a: string; b: string }): number | null {
+  const m = q.groundMm2;
+  if (!m) return null;
+  for (const t of [w.a, w.b]) {
+    const id = t.slice(0, t.lastIndexOf('.'));
+    if (q.devices.find(d => d.id === id)?.kind === 'GBAR') continue;
+    if (m[t] != null) return m[t];
+    if (m[id] != null) return m[id];
+  }
+  return m.default ?? null;
+}
 /** 這兩個端子可不可以相接（接地規則）：接地只接接地、控制只接控制；浮球引線、PT／CT 二次側兩邊都可以 */
 export const groundOk = (ctx: GroundCtx, a: string, b: string): boolean =>
   isGroundTerm(ctx, a) === isGroundTerm(ctx, b) || isFloatLead(ctx, a) || isFloatLead(ctx, b) || isGroundable(ctx, a) || isGroundable(ctx, b);
@@ -139,6 +154,7 @@ export const groundOk = (ctx: GroundCtx, a: string, b: string): boolean =>
 export function powerWireClass(devices: DeviceInstance[], w: { a: string; b: string }): 'dc' | 'ac' | null {
   const inst = (t: string) => devices.find(x => x.id === t.slice(0, t.lastIndexOf('.')));
   const role = (t: string) => { const d = inst(t); return d ? LIBRARY[d.kind].terminals.find(x => x.id === t.slice(t.lastIndexOf('.') + 1))?.role : undefined; };
+  if (role(w.a) === 'ground' || role(w.b) === 'ground') return null;   // 電動機端子台 G 格的接地線不是主電路線
   const ca = inst(w.a)?.wireClass, cb = inst(w.b)?.wireClass;
   if (ca === 'dc' || cb === 'dc') return 'dc';
   if (ca === 'ac' || cb === 'ac') return 'ac';
@@ -163,7 +179,7 @@ export const KIND_NOTE: Partial<Record<DeviceKind, string>> = {
   TB16: '雙排端子台：每腳位兩顆螺絲同一金屬片，靠門那顆為已配妥過門線（TB3 ↔ TB4 同號相通），考生接另一顆。',
   TBM4: '無編號；滑鼠停在端子上會顯示引接來源（等同量通路）。',
   TBM3: '無編號；滑鼠停在端子上會顯示引接來源。',
-  GBAR: '控制箱的接地線端子板。TB2 的 G（電動機外殼）已由考場接到第 1 顆；考生要從任一顆接 8mm² 綠線到 E。',
+  GBAR: '控制箱的接地線端子板。電動機外殼（TB2 的 G）等設備的接地線都接到這裡，再從任一顆接綠線到檢定崗位的 E；線徑各題不同。',
   EBAR: '檢定崗位的接地極端子板（控制箱外）。控制箱的 G 必須接到這裡，視為已接至接地極。',
   RY: '8 腳底座（同限時電驛）：2-7 線圈；接點一 1 共用／4 a／3 b，接點二 8 共用／5 a／6 b。腳位為 MK2P 系列的常見排列，考場以現場標示為準。',
   MR: '棘輪電驛（例 OMRON G4Q）：線圈每得電一次接點翻轉一次並機械保持，斷電不變。腳位同輔助電驛：2-7 線圈；1 共用／4 a（翻轉後）／3 b（初始），8 共用／5 a／6 b。第三題用它讓兩台泵交替。',
@@ -172,7 +188,7 @@ export const KIND_NOTE: Partial<Record<DeviceKind, string>> = {
   FS: '浮球開關（給水源）：有水時 a 閉合、b 打開。引線已配至 TB6；通電測試可切換有水／無水。',
   THRY2: '電磁開關附的積熱電驛：主端子上 1 3 5／下 2 4 6（已配妥）；95(c)／96(b)／98(a) 為本體螺絲端子，直接接線。',
   TB8: '8P 引接端子台，無編號：一側已由器具引接（灰色虛線），另一側給考生。滑鼠停在端子上可看到它引接自哪個端子。',
-  TB4M: '4P 主電路端子台：U V W 引出到電動機、G 為電動機外殼接地（已由考場接到 G 端子板）。',
+  TB4M: '4P 主電路端子台：U V W 已配妥並引出到電動機；G 為電動機外殼接地，要自己用綠線接到 G 端子板。',
   LC2: 'OMRON 61F-G2（雙用型）：S0-S2 電源；U1（Tc1 共用、Ta1、Tb1）在 E1 與 E3 相通時動作，U2（Tc2、Ta2）在 E4 與 E3 相通（異常水位）時動作；E3 共用電極需接地。本體引線已配至 TB5，考生只在 TB5 接線。',
   BS: '污排水專用水銀浮球開關（仰角式 1a）：浮球被水抬到向上仰角時接點閉合，退到向下仰角才打開。兩條引線不分極性，已配至 TB7。通電測試可點浮球手動抬起／放下。',
   COS: '二段式切換開關（講義實物）：M 接點（b）與 A 接點（a）各自兩端引接到 4P 小 TB（M M A A），共用點要自己跨接。',
@@ -181,7 +197,7 @@ export const KIND_NOTE: Partial<Record<DeviceKind, string>> = {
   TRREC: '變壓器 220V/24V 與橋式整流器做成一組，固定在底板（視為已接地）。一次側引接至 TB6，直流輸出引接至 TB5；一次側有電才有直流。',
   CNT: '計數器：AC 電源；+12V 經限制開關接到 COUNT IN 計數，經限時電驛接點接到 RESET IN 復歸；計到設定值輸出接點 c-a 閉合。8 條引線已引接至 8P 小 TB，順序以崗位參考圖為準。',
   LS: '柱塞型限制開關：c 共用、a 壓下時閉、b 壓下時開，引接至 3P 小 TB。通電測試按住＝壓下。',
-  TB4W: '電動機端子台：U V W 引出到電動機，上排可接直流煞車的兩條線（接 U、W）；G 為電動機外殼接地（已配妥）。',
+  TB4W: '電動機端子台：U V W 引出到電動機，上排可接直流煞車的兩條線（接 U、W）；G 為電動機外殼接地，要自己用綠線接到 G 端子板。',
   TRI: '8 腳底座（上排 6 5 4 3、下排 7 8 1 2）：2-7 電源；8 共用、8-5 限時 b、8-6 限時 a；1-3 瞬時 a（一得電就閉合）。瞬時接點腳位為常見排列的假設。',
   RY3: '11 腳底座（上排 2 1 10 11、左 3 4、右 9、下排 5 6 7 8）：線圈 2-10；1 共用／3 a／4 b、6 共用／7 a／5 b、11 共用／9 a／8 b。腳位為 MK3P 常見排列的假設。',
   PH: '透過型光電開關：有電且光被遮住時 c-a 閉合。電源（兩組已並聯）、接點 c a b、配線板接地都引接到 TB5，請在 TB5 接線。通電測試點一下切換有人／沒人。',

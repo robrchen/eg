@@ -62,6 +62,11 @@ export const Q2_4_SCHEMATIC: SchDiagram = {
     { id: 'lampG1', dev: 'G1', kind: 'lamp', x: 1410, y: 450, t: ['G1.X1', 'G1.X2'] },
     { id: 'mc2G', dev: 'MC2', kind: 'nc', x: 1470, y: 200, t: ['MC2.b右上', 'MC2.b右下'], note: 'b右' },
     { id: 'lampG2', dev: 'G2', kind: 'lamp', x: 1470, y: 450, t: ['G2.X1', 'G2.X2'] },
+    // 電動機設備接地：TB 的 G 格（下排已引到電動機外殼）→ G 端子板，由考生配線
+    { id: 'gM1T', dev: 'TB2', kind: 'term', x: 24, y: 530, t: ['TB2.G'], label: 'TB2 G' },
+    { id: 'gM1B', dev: 'G_BAR', kind: 'term', x: 24, y: 560, t: ['G_BAR.G2'], label: 'G 端子板' },
+    { id: 'gM2T', dev: 'TB6', kind: 'term', x: 180, y: 530, t: ['TB6.G'], label: 'TB6 G' },
+    { id: 'gM2B', dev: 'G_BAR', kind: 'term', x: 180, y: 560, t: ['G_BAR.G1'], label: 'G 端子板' },
   ],
   wires: [
     // 母線
@@ -99,6 +104,9 @@ export const Q2_4_SCHEMATIC: SchDiagram = {
     // G1、G2
     [[1410, P], [1410, 180]], [[1410, 220], [1410, 430]], [[1410, 470], [1410, N0]],
     [[1470, P], [1470, 180]], [[1470, 220], [1470, 430]], [[1470, 470], [1470, N0]],
+    // 電動機設備接地
+    [[24, 530], [24, 560]],
+    [[180, 530], [180, 560]],
   ],
   main: {
     syms: [
@@ -160,8 +168,10 @@ export const Q2_4_SCHEMATIC: SchDiagram = {
 <rect x="232" y="448" width="116" height="24" class="sch-box"/><text x="290" y="444" class="sch-sm" text-anchor="middle">TB6</text>
 <text x="130" y="580" class="sch-sm" text-anchor="middle">5HP 污排水泵 M1</text>
 <text x="290" y="580" class="sch-sm" text-anchor="middle">5HP 污排水泵 M2</text>
-<path d="M108,530 H92 V546 M84,546 H100 M87,550 H97 M90,554 H94" class="sch-deco"/>
-<path d="M268,530 H252 V546 M244,546 H260 M247,550 H257 M250,554 H254" class="sch-deco"/>
+<path d="M108,530 H24" class="sch-deco"/>
+<path d="M24,560 V570 M16,570 H32 M19,574 H29 M22,578 H26" class="sch-gnd"/>
+<path d="M268,530 H180" class="sch-deco"/>
+<path d="M180,560 V570 M172,570 H188 M175,574 H185 M178,578 H182" class="sch-gnd"/>
 <text x="200" y="620" class="sch-sm" text-anchor="middle">控制電源取自 NFB3 負載側（R、T）</text>`,
   },
 };

@@ -65,7 +65,9 @@ const teacherSteps: TeacherStep[] = [
   { n: 22, text: '電極棒 E2：TB7/E2 → TB6/E2', chain: 'TB7.7 > TB6.2' },
   { n: 23, text: '電極棒 E3：TB7/E3 → TB6/E3', chain: 'TB7.6 > TB6.1' },
   { n: 24, text: 'E3 接地：TB7/E3 → G 端子板（2mm² 綠線）', chain: 'TB7.6 > G_BAR.G3' },
-  { n: 25, text: '設備接地：G 端子板 → E（3.5mm² 綠線）', chain: 'G_BAR.G2 > E.E1' },
+  { n: 25, text: '電動機 M1 設備接地：TB2/G → G 端子板（3.5mm² 綠線）', chain: 'TB2.G > G_BAR.G2' },
+  { n: 26, text: '電動機 M2 設備接地：TB5/G → G 端子板（3.5mm² 綠線）', chain: 'TB5.G > G_BAR.G1' },
+  { n: 27, text: '控制箱設備接地：G 端子板 → E（3.5mm² 綠線）', chain: 'G_BAR.G4 > E.E3' },
 ];
 
 const MS_SPEC = 'AC 220V 3.7kW (5HP), coil 220V, 3P, 輔助接點 2a2b；附 15A 可調型二加熱子積熱電驛';
@@ -95,9 +97,9 @@ export const Q2_3: QuestionDef = {
     place('LC', 'LC', 'device', 266, 320, { label: '61F-G', desc: '液面控制器：水到 E1 動作、降到 E2 以下復歸' }),
     place('TB8', 'TB7', 'device', 255, 440, { label: 'TB7（61F-G 引接）' }),
     place('TB16', 'TB3', 'device', 438, 160),
-    // 底排：TB2、TB5（主電路，僅顯示）、TB6、G
-    place('TB4M', 'TB2', 'device', 27, 630, { display: true, desc: 'M1' }),
-    place('TB4M', 'TB5', 'device', 135, 630, { display: true, desc: 'M2' }),
+    // 底排：TB2、TB5（主電路已配妥，G 格的外殼接地由考生接）、TB6、G
+    place('TB4M', 'TB2', 'device', 27, 630, { desc: 'M1' }),
+    place('TB4M', 'TB5', 'device', 135, 630, { desc: 'M2' }),
     place('TB8', 'TB6', 'device', 250, 630, { label: 'TB6（電極棒／FS 引接）' }),
     place('GBAR', 'G_BAR', 'device', 400, 612, { label: 'G' }),
     // 控制箱外：接地極 E、給水源浮球開關 FS、屋頂水塔電極棒
@@ -140,6 +142,8 @@ export const Q2_3: QuestionDef = {
   passThrough,
   timerDefaultSec: 5,
   teacherSteps,
+  // 接地線線徑依官方材料表（應檢人檢定用材料的綠線與「設備接地線用」O 型壓接端子）
+  groundMm2: { E: 3.5, TB2: 3.5, TB5: 3.5, default: 2 },
   images: { circuit: circuitImg, layout: layoutImg },
   schematic: Q2_3_SCHEMATIC,
   scene: { kind: 'pump', pumps: ['MC1', 'MC2'], thry: ['THRY1', 'THRY2'], fs: 'FS', elec: 'ELEC', lc: 'LC', mr: 'MR', cos: 'COS', x: 'X' },

@@ -58,6 +58,11 @@ export const Q2_3_SCHEMATIC: SchDiagram = {
     { id: 'mc1G', dev: 'MC1', kind: 'nc', x: 1380, y: 200, t: ['MC1.b右上', 'MC1.b右下'], note: 'b右' },
     { id: 'mc2G', dev: 'MC2', kind: 'nc', x: 1380, y: 300, t: ['MC2.b右上', 'MC2.b右下'], note: 'b右' },
     { id: 'lampG2', dev: 'G2', kind: 'lamp', x: 1380, y: 630, t: ['G2.X1', 'G2.X2'] },
+    // 電動機設備接地：TB 的 G 格（下排已引到電動機外殼）→ G 端子板，由考生配線
+    { id: 'gM1T', dev: 'TB2', kind: 'term', x: 24, y: 470, t: ['TB2.G'], label: 'TB2 G' },
+    { id: 'gM1B', dev: 'G_BAR', kind: 'term', x: 24, y: 500, t: ['G_BAR.G2'], label: 'G 端子板' },
+    { id: 'gM2T', dev: 'TB5', kind: 'term', x: 180, y: 470, t: ['TB5.G'], label: 'TB5 G' },
+    { id: 'gM2B', dev: 'G_BAR', kind: 'term', x: 180, y: 500, t: ['G_BAR.G1'], label: 'G 端子板' },
   ],
   wires: [
     // 母線
@@ -96,6 +101,9 @@ export const Q2_3_SCHEMATIC: SchDiagram = {
     [[1240, 730], [1240, N0]], [[1300, 730], [1300, N0]],
     // G2
     [[1380, P], [1380, 180]], [[1380, 220], [1380, 280]], [[1380, 320], [1380, 610]], [[1380, 650], [1380, N0]],
+    // 電動機設備接地
+    [[24, 470], [24, 500]],
+    [[180, 470], [180, 500]],
   ],
   main: {
     // 主電路：TB1 R S T → NFB → MS1（MC1 主接點 → TH-RY1 加熱器）→ TB2 → M1；分路 → MS2 → TB5 → M2
@@ -147,8 +155,10 @@ export const Q2_3_SCHEMATIC: SchDiagram = {
 <rect x="232" y="388" width="116" height="24" class="sch-box"/><text x="290" y="384" class="sch-sm" text-anchor="middle">TB5</text>
 <text x="130" y="520" class="sch-sm" text-anchor="middle">5HP 抽水泵 M1</text>
 <text x="290" y="520" class="sch-sm" text-anchor="middle">5HP 抽水泵 M2</text>
-<path d="M108,470 H92 V486 M84,486 H100 M87,490 H97 M90,494 H94" class="sch-deco"/>
-<path d="M268,470 H252 V486 M244,486 H260 M247,490 H257 M250,494 H254" class="sch-deco"/>
+<path d="M108,470 H24" class="sch-deco"/>
+<path d="M24,500 V510 M16,510 H32 M19,514 H29 M22,518 H26" class="sch-gnd"/>
+<path d="M268,470 H180" class="sch-deco"/>
+<path d="M180,500 V510 M172,510 H188 M175,514 H185 M178,518 H182" class="sch-gnd"/>
 <text x="200" y="560" class="sch-sm" text-anchor="middle">MS1＝MC1＋TH-RY1、MS2＝MC2＋TH-RY2（電磁開關）</text>`,
   },
 };

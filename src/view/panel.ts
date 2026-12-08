@@ -1,5 +1,5 @@
 import type { DeviceInstance, DuctRect, PanelId, QuestionDef, TerminalDef, Wire } from '../model/types';
-import { defOf, ROLE_COLOR, PHASE_COLOR, isGroundWire, powerWireClass, meterWireClass, LEAD_TB, DOOR_TB } from '../library';
+import { defOf, ROLE_COLOR, PHASE_COLOR, isGroundWire, groundMm2, powerWireClass, meterWireClass, LEAD_TB, DOOR_TB } from '../library';
 import { meterText } from '../engine/grader';
 import type { Simulator } from '../engine/simulator';
 import { routeWire, type Pt } from './routing';
@@ -299,10 +299,10 @@ export class PanelView {
     this.world.appendChild(g);
   }
 
-  /** 主電路端子台下排引出到電動機：TB2（Y-Δ 六線 U V W X Y Z）或 TB4M（直接起動三線 U V W）；G 以綠黃線接電動機外殼與接地端子板 */
+  /** 主電路端子台下排引出到電動機：TB2（Y-Δ 六線 U V W X Y Z）或 TB4M（直接起動三線 U V W）；G 格下排以綠黃線接電動機外殼，上排到 G 端子板那條由考生接 */
   private drawMotor(g: SVGGElement): void {
     const tbs = this.devices.filter(d => d.kind === 'TB2' || d.kind === 'TB4M' || d.kind === 'TB4W');
-    tbs.forEach((tb, i) => this.drawMotorAt(g, tb, tb.kind === 'TB2' ? ['U', 'V', 'W', 'X', 'Y', 'Z', '8'] : ['U', 'V', 'W', 'G'], tb.kind === 'TB2' ? '8' : 'G', i, tb.kind === 'TB2' ? '3φ Y-Δ' : `3φ ${tb.desc ?? ''}`));
+    tbs.forEach((tb, i) => this.drawMotorAt(g, tb, tb.kind === 'TB2' ? ['U', 'V', 'W', 'X', 'Y', 'Z', 'G'] : ['U', 'V', 'W', 'G'], 'G', i, tb.kind === 'TB2' ? '3φ Y-Δ' : `3φ ${tb.desc ?? ''}`));
   }
   private drawMotorAt(g: SVGGElement, tb2: DeviceInstance, ids: string[], gId: string, idx: number, sub: string): void {
     const b = this.boards.find(x => x.id === tb2.panel)!;
@@ -333,10 +333,32 @@ export class PanelView {
     g.appendChild(text(bx + bw / 2, by + bh / 2 + 1.6, '端子盒', 4, 'motor-text'));
     g.appendChild(text(cx, cy - 1, tb2.kind === 'TB2' ? 'IM' : `M${idx + 1}`, 9, 'motor-text'));
     g.appendChild(text(cx, cy + 8, sub, 4.2, 'motor-text'));
-    // 端子台的 G 以綠黃線接到接地端子板（第 idx+1 顆）
-    const gbar = this.devices.find(d => d.kind === 'GBAR');
-    const g8 = this.termPos.get(`${tb2.id}.${gId}`), g1 = gbar && this.termPos.get(`${gbar.id}.G${idx + 1}`);
-    if (g8 && g1) g.appendChild(el('path', { d: `M${g8.x},${g8.y} L${g8.x},${g1.y - 4 - idx * 3} L${g1.x},${g1.y - 4 - idx * 3} L${g1.x},${g1.y}` }, 'motorlead ground'));
+  }
+
+  /**
+   * 直接拉的接地線怎麼走：到 G 端子板的線先走到銅排上方的一條「車道」再落進螺絲（第 n 顆螺絲用第 n 條車道，彼此不重疊）；
+   * 其餘（G ↔ E、E3 → 電極棒）走 L 形。車道在銅排上緣之上；有線來自底排端子台（不比銅排高）時，還要高過那顆端子台。
+   */
+  private groundPath(w: Wire, a: Pt, b: Pt): Pt[] {
+    const devOf = (t: string) => this.devices.find(d => d.id === t.slice(0, t.lastIndexOf('.')));
+    const da = devOf(w.a), db = devOf(w.b);
+    const aBar = da?.kind === 'GBAR', bBar = db?.kind === 'GBAR';
+    if (!this.hasMeters && aBar !== bBar && da && db && (aBar ? db : da).kind !== 'EBAR') {
+      const [g, p, bar] = aBar ? [a, b, da] : [b, a, db];
+      const n = Math.max(0, defOf('GBAR').terminals.findIndex(t => `${bar.id}.${t.id}` === (aBar ? w.a : w.b)));
+      // 車道的基準高度：這塊銅排上所有接地線共用（不然從上面下來的線會和底排端子台上來的線交叉）
+      let base = bar.y;
+      for (const x of this.wires) {
+        const xa = devOf(x.a), xb = devOf(x.b);
+        const other = xa?.id === bar.id ? xb : xb?.id === bar.id ? xa : null;
+        const tp = other && this.termPos.get(xa?.id === bar.id ? x.b : x.a);
+        if (other && tp && other.kind !== 'EBAR' && other.kind !== 'GBAR' && tp.y > bar.y - 12) base = Math.min(base, other.y);
+      }
+      const lane = base - 4 - n * 3;
+      const pts = [p, { x: p.x, y: lane }, { x: g.x, y: lane }, g];
+      return aBar ? pts.reverse() : pts;
+    }
+    return Math.abs(a.x - b.x) < .5 ? [a, b] : [a, { x: a.x, y: b.y }, b];
   }
 
   private geom(d: DeviceInstance) {
@@ -453,7 +475,7 @@ export class PanelView {
       if (!a || !b) continue;
       // 先從端子直出到器具外側，再由外側點走線槽；最後一段同樣從外側直進端子
       const ea = this.termExit.get(w.a) ?? a, eb = this.termExit.get(w.b) ?? b;
-      // 接地線（G ↔ E）是 8mm² 綠線，不進線槽，直接拉到箱外的接地極
+      // 接地線（綠線，線徑依題目）不進線槽，直接拉：G ↔ E 拉到箱外的接地極，電動機外殼、E3 拉到 G 端子板
       const gnd = isGroundWire(this.q, w);
       const mw = this.hasMeters ? meterWireClass(this.q, w) : null;
       // 考生要配的主電路線：直流煞車 3.5mm² 藍、變壓器電源側 3.5mm² 黑；第八題的主線路 8mm² 黑
@@ -462,14 +484,18 @@ export class PanelView {
       const onLead = (t: string) => { const k = this.devices.find(d => d.id === t.slice(0, t.lastIndexOf('.')))?.kind; return !!k && LEAD_TB.has(k); };
       const direct = gnd && !(this.hasMeters && (onLead(w.a) || onLead(w.b)));
       const my = (a.y + b.y) / 2;
-      const mid = direct ? (Math.abs(a.x - b.x) < .5 ? [a, b] : [a, { x: a.x, y: b.y }, b])
+      const mid = direct ? this.groundPath(w, a, b)
         : this.hasMeters && pc === 'ac' ? (Math.abs(a.x - b.x) < .5 ? [a, b] : [a, { x: a.x, y: my }, { x: b.x, y: my }, b])
         : routeWire(ea, eb, this.ducts.filter(d => d.panel === w.panel), w.id);
       this.wireRoutes.set(w.id, { a: w.a, b: w.b, mid });
       const pts = this.wirePoints(w.id)!;
       // 點擊區只到出線點為止，端子本身不被導線蓋住（第二條線才點得到端子）
       const hit = el('polyline', { points: mid.map(p => `${p.x},${p.y}`).join(' '), 'data-wire': w.id }, 'wire-hit');
-      const line = el('polyline', { points: pts, 'data-wire': w.id }, 'wire' + (gnd ? (direct ? ' ground' : ' ground thin') : '') + (pc ? ` pw-${pc}` : '') + (pc && this.hasMeters ? ' pw-8' : '') + (mw && !gnd && !pc ? ` w-${mw}` : '') + (w.id === selected ? ' sel' : '') + (w.id === this.hoverWire ? ' hover' : ''));
+      // 接地線依線徑畫粗細；滑鼠停在線上顯示線徑
+      const mm2 = gnd ? groundMm2(this.q, w) : null;
+      if (mm2) { const tt = el('title', {}); tt.textContent = `接地線 ${mm2}mm² 綠線`; hit.appendChild(tt); }
+      const gCls = !gnd ? '' : mm2 ? ` ground g${Math.round(mm2 * 10)}` : direct ? ' ground' : ' ground thin';
+      const line = el('polyline', { points: pts, 'data-wire': w.id }, 'wire' + gCls + (pc ? ` pw-${pc}` : '') + (pc && this.hasMeters ? ' pw-8' : '') + (mw && !gnd && !pc ? ` w-${mw}` : '') + (w.id === selected ? ' sel' : '') + (w.id === this.hoverWire ? ' hover' : ''));
       const ph = this.sim?.terminalPhase(w.a);
       if (ph) line.classList.add('live-' + ph);
       this.wireLayer.append(hit, line);

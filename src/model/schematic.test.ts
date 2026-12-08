@@ -17,7 +17,7 @@ function elementOk(s: SchSym): string | null {
   if (s.t.some(t => devOf(t) !== s.dev)) return `${s.id}: 端子不屬於 ${s.dev}`;
   const def = defOf(kind);
   for (const t of s.t) if (!def.terminals.some(x => x.id === local(t))) return `${s.id}: ${s.dev} 沒有端子 ${local(t)}`;
-  if (s.kind === 'src') return null;
+  if (s.kind === 'src' || s.kind === 'term') return null;
   const pair = (a: string, b: string) => def.elements.find(e => 'kind' in e && (e.t[0] === a && e.t[1] === b || e.t[0] === b && e.t[1] === a));
   if (s.kind === 'co') {
     const [c, b, a] = s.t.map(local);
@@ -68,7 +68,7 @@ describe('單線圖（第一題）', () => {
     const inNet = (tid: string) => [...ref.wired].some(w => ref.root(w) === ref.root(tid));
     const drawn = new Map<string, number>();
     for (const s of D.syms) {
-      if (s.kind === 'src') continue;
+      if (s.kind === 'src' || s.kind === 'term') continue;
       if (s.kind === 'co') { drawn.set(`${s.t[0]}|${s.t[1]}`, 1); drawn.set(`${s.t[0]}|${s.t[2]}`, 1); continue; }
       const k = [...s.t].sort().join('|');
       drawn.set(k, (drawn.get(k) ?? 0) + 1);

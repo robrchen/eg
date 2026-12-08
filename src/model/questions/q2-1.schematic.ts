@@ -47,6 +47,9 @@ export const Q2_1_SCHEMATIC: SchDiagram = {
     { id: 'mcfG', dev: 'MCF', kind: 'nc', x: 1160, y: 200, t: ['MCF.b右上', 'MCF.b右下'], note: 'b右' },
     { id: 'mcrG', dev: 'MCR', kind: 'nc', x: 1160, y: 280, t: ['MCR.b右上', 'MCR.b右下'], note: 'b右' },
     { id: 'lampG', dev: 'G', kind: 'lamp', x: 1160, y: 460, t: ['G.X1', 'G.X2'] },
+    // 電動機設備接地：TB 的 G 格（下排已引到電動機外殼）→ G 端子板，由考生配線
+    { id: 'gMT', dev: 'TB2', kind: 'term', x: 24, y: 500, t: ['TB2.G'], label: 'TB2 G' },
+    { id: 'gMB', dev: 'G_BAR', kind: 'term', x: 24, y: 530, t: ['G_BAR.G1'], label: 'G 端子板' },
   ],
   wires: [
     // 母線
@@ -80,6 +83,8 @@ export const Q2_1_SCHEMATIC: SchDiagram = {
     [[960, 480], [960, COILS]], [[1020, 480], [1020, COILS]], [[1080, 480], [1080, COILS]],
     // G
     [[1160, R], [1160, 180]], [[1160, 220], [1160, 260]], [[1160, 300], [1160, 440]], [[1160, 480], [1160, T]],
+    // 電動機設備接地
+    [[24, 500], [24, 530]],
   ],
   main: {
     // 主電路：TB1 R S T → NFB → MCF（正相）／MCR（R、T 對調）→ TH-RY 加熱器 → TB2 U V W → 電動機 → TB2 X Y Z；
@@ -140,7 +145,8 @@ export const Q2_1_SCHEMATIC: SchDiagram = {
 <rect x="45" y="432" width="170" height="24" class="sch-box"/><text x="222" y="449" class="sch-lbl">TB2</text>
 <rect x="45" y="548" width="170" height="24" class="sch-box"/><text x="222" y="565" class="sch-lbl">TB2</text>
 <text x="160" y="506" class="sch-sm">3φ 電動機</text>
-<path d="M108,500 H86 V516 M78,516 H94 M81,520 H91 M84,524 H88" class="sch-deco"/>
+<path d="M108,500 H24" class="sch-deco"/>
+<path d="M24,530 V540 M16,540 H32 M19,544 H29 M22,548 H26" class="sch-gnd"/>
 <text x="235" y="682" class="sch-sm">MCS 閉合 → Y　MCD 閉合 → Δ</text>`,
   },
 };

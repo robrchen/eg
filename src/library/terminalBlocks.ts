@@ -14,12 +14,12 @@ export const TB1: DeviceDef = {
 };
 
 /**
- * TB2 8P 雙排（主電路，僅顯示）：上排接盤內主電路，下排引出到電動機 U V W X Y Z（Y-Δ 六條），
- * 第 7 格空、第 8 格為接地 G。端子座標取上排，下排由 panel 繪製。
+ * TB2 8P 雙排（主電路已配妥）：上排接盤內主電路，下排引出到電動機 U V W X Y Z（Y-Δ 六條），
+ * 第 7 格空、第 8 格為電動機外殼接地 G（下排已引到電動機，上排由考生接到 G 端子板）。端子座標取上排，下排由 panel 繪製。
  */
 export const TB2: DeviceDef = {
   kind: 'TB2', w: 216, h: 40,
-  terminals: ['U', 'V', 'W', 'X', 'Y', 'Z', '7', '8'].map((n, i) => ({ ...M(n, 14 + i * 27, 10), label: n === '8' ? 'G' : n })),
+  terminals: ['U', 'V', 'W', 'X', 'Y', 'Z', '7', 'G'].map((n, i) => n === 'G' ? T(n, 'ground', 14 + i * 27, 10, '電動機外殼接地') : M(n, 14 + i * 27, 10)),
   elements: [],
 };
 
@@ -50,7 +50,7 @@ export const TBM3: DeviceDef = {
   card: { w: 100, h: 40, pos: { '1': [20, 20], '2': [50, 20], '3': [80, 20] } },
 };
 
-/** 接地線端子板 G（銅排 5P，固定於控制箱）：TB2 的 G 已由考場以綠黃線接到第 1 顆；考生從這裡接 8mm² 綠線到 E */
+/** 接地線端子板 G（銅排 5P，固定於控制箱）：電動機（TB2 的 G）等設備的接地線接到這裡，再從這裡接到檢定崗位的 E；線徑各題不同（題目的 groundMm2） */
 export const GBAR: DeviceDef = {
   kind: 'GBAR', w: 54, h: 18,
   terminals: Array.from({ length: 5 }, (_, i) => T('G' + (i + 1), 'ground', 7 + i * 10, 9, undefined, 'G')),
@@ -85,21 +85,21 @@ export const TB12: DeviceDef = {
   card: { w: 124, h: 40, pos: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [String(i + 1), [7 + i * 10, 20]])) },
 };
 
-/** 4P 主電路端子台（TB2／TB5：U V W 引出到電動機、G 接地），僅顯示 */
+/** 4P 主電路端子台（TB2／TB5：U V W 已配妥並引出到電動機）；G 為電動機外殼接地，上排由考生接到 G 端子板 */
 export const TB4M: DeviceDef = {
   kind: 'TB4M', w: 100, h: 40,
-  terminals: ['U', 'V', 'W', 'G'].map((n, i) => ({ ...M(n, 14 + i * 24, 10), ...(n === 'G' ? { role: 'ground' as const } : {}) })),
+  terminals: ['U', 'V', 'W', 'G'].map((n, i) => n === 'G' ? T(n, 'ground', 14 + i * 24, 10, '電動機外殼接地') : M(n, 14 + i * 24, 10)),
   elements: [],
 };
 
 /**
- * 4P 主電路端子台，上排 U V W 可由考生接線（第五題 TB2：直流煞車從這裡接進電動機），G 仍為已配妥的接地。
+ * 4P 主電路端子台，上排 U V W 可由考生接線（第五題 TB2：直流煞車從這裡接進電動機），G 為電動機外殼接地（考生接到 G 端子板）。
  * U-W 之間掛一個「煞車繞組」元件：兩端接到直流 +／− 就算煞車中（主電路其餘部分不模擬）。
  */
 export const TB4W: DeviceDef = {
   kind: 'TB4W', w: 100, h: 40,
   terminals: ['U', 'V', 'W', 'G'].map((n, i) => n === 'G'
-    ? { ...M(n, 14 + i * 24, 10), role: 'ground' as const }
+    ? T(n, 'ground', 14 + i * 24, 10, '電動機外殼接地')
     : T(n, 'mainw', 14 + i * 24, 10, '電動機 ' + n)),
   elements: [{ kind: 'coil', t: ['U', 'W'], name: 'brake' }],
   card: { w: 100, h: 40, pos: { U: [14, 20], V: [38, 20], W: [62, 20], G: [86, 20] } },

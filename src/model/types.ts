@@ -13,7 +13,7 @@ export type TerminalRole =
   | 'fuse'    // 栓型保險絲
   | 'source'  // 電源 (NFB 負載側、TB1)
   | 'tb'      // 端子台
-  | 'ground'  // 設備接地（G 端子板、E 接地極）：只能與接地端子相接，導線自動變 8mm² 綠線
+  | 'ground'  // 設備接地（G 端子板、E 接地極）：只能與接地端子相接，導線自動變綠色接地線（線徑依題目）
   | 'main'    // 主電路端子（僅顯示，不可接）
   | 'mainw'   // 主電路端子，由考生配線（第五題：直流煞車主電路、變壓器電源側，3.5mm² 藍／黑線）
   | 'dc'      // 直流輸出（整流器 +／−、計數器 +12V）
@@ -71,7 +71,7 @@ export type DeviceKind =
   | 'COS'     // 切換開關 二段式 1a1b：M、A 兩個接點各自兩端引接到 4P 小 TB（M M A A），共用點由考生自己跨接
   | 'THRY2'   // 電磁開關附的積熱電驛（二加熱子，95 96 98 直接接線）
   | 'TB8'     // 8P 端子台（TB6／TB7：一側考場引接、一側考生接線）
-  | 'TB4M'    // 4P 主電路端子台（U V W G，引出到電動機，僅顯示）
+  | 'TB4M'    // 4P 主電路端子台（U V W 已配妥、引出到電動機；G 外殼接地由考生接）
   // 第四題起新增
   | 'LC2'     // 液面控制器 61F-G2（雙用型：U1 起停、U2 異常水位；引線已配至 TB5）
   | 'BS'      // 水銀浮球開關 1a（污水池，引線已配至 TB7）
@@ -139,7 +139,7 @@ export interface DeviceInstance {
   label?: string;      // 顯示名稱（預設 id）
   desc?: string;       // 用途說明（例：逆轉用），同一種器具在不同題目扮演不同角色
   color?: string;      // PB/PL 顏色
-  /** 只顯示不可接（例如 TB2、G） */
+  /** 只顯示不可接（例如第七題 ATS 盤的 TB2） */
   display?: boolean;
   /** 按鈕按下自鎖（非自復型，例如 EMS 緊急停止）：按一下鎖住、再按一下解除 */
   latch?: boolean;
@@ -326,4 +326,9 @@ export interface QuestionDef {
   extra?: ExtraShape[];
   /** 必須接地的非接地端子（第八題：PT 二次側 P2、CT 二次側 ℓ）：經導線／引接線要連到 G 端子板 */
   mustGround?: { t: string; text: string }[];
+  /**
+   * 接地線線徑（mm²，依官方材料表）：鍵是接地線「不在 G 端子板上」那一端的端子（TB7.6）或器具（TB2、E），其餘用 default。
+   * 盤面依線徑畫粗細，滑鼠停在接地線上會顯示線徑。
+   */
+  groundMm2?: Record<string, number>;
 }

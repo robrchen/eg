@@ -23,7 +23,7 @@ export const Q2_6_SCHEMATIC: SchDiagram = {
     { id: 'ph1Pwr', dev: 'PH1', kind: 'coil', x: 580, y: 630, t: ['PH1.V1', 'PH1.V2'], label: 'PH1', note: '電源' },
     { id: 'ph2Pwr', dev: 'PH2', kind: 'coil', x: 620, y: 630, t: ['PH2.V1', 'PH2.V2'], label: 'PH2' },
     // 光電開關配線板接地（兩組已並聯引接到 TB5）→ G 端子板
-    { id: 'gnd', dev: 'G_BAR', kind: 'term', x: 440, y: 520, t: ['G_BAR.G3'], label: 'G' },
+    { id: 'gnd', dev: 'G_BAR', kind: 'term', x: 440, y: 520, t: ['G_BAR.G1'], label: 'G' },
     { id: 'phG1', dev: 'PH1', kind: 'term', x: 470, y: 520, t: ['PH1.G'], label: 'PH1' },
     { id: 'phG2', dev: 'PH2', kind: 'term', x: 500, y: 520, t: ['PH2.G'], label: 'PH2' },
     // 歡迎光臨：X3 a → [TR1 限時 a → X1] [TR1 限時 b → X2 b → Y1] [TR1]；自保 TR3 限時 b → TR1 瞬時 a
@@ -75,6 +75,9 @@ export const Q2_6_SCHEMATIC: SchDiagram = {
     { id: 'mcfLock', dev: 'MCF', kind: 'nc', x: 1680, y: 510, t: ['MCF.b左上', 'MCF.b左下'], note: 'b左' },
     { id: 'mcrCoil', dev: 'MCR', kind: 'coil', x: 1680, y: 630, t: ['MCR.A1', 'MCR.A2'] },
     { id: 'lampR2', dev: 'R2', kind: 'lamp', x: 1740, y: 630, t: ['R2.X1', 'R2.X2'] },
+    // 電動機設備接地：TB 的 G 格（下排已引到電動機外殼）→ G 端子板，由考生配線
+    { id: 'gMT', dev: 'TB2', kind: 'term', x: 64, y: 510, t: ['TB2.G'], label: 'TB2 G' },
+    { id: 'gMB', dev: 'G_BAR', kind: 'term', x: 64, y: 540, t: ['G_BAR.G2'], label: 'G 端子板' },
   ],
   wires: [
     // R 相：D-F → EMS → 上母線；光電電源從 D-F 與 EMS 之間分出
@@ -110,6 +113,8 @@ export const Q2_6_SCHEMATIC: SchDiagram = {
     [[1680, 300], [1680, 370]], [[1740, 300], [1740, D2], [1680, D2]],
     [[1680, 410], [1680, 430]], [[1680, 470], [1680, 490]], [[1680, 530], [1680, 610]], [[1680, 570], [1740, 570], [1740, 610]],
     [[1680, 650], [1680, N0]], [[1740, 650], [1740, N0]],
+    // 電動機設備接地
+    [[64, 510], [64, 540]],
   ],
   main: {
     // 單相 220V 可逆運轉（簡化）：MCF 閉合 → R→U、S→V；MCR 閉合 → R→V、S→U（對調）
@@ -145,7 +150,8 @@ export const Q2_6_SCHEMATIC: SchDiagram = {
 <text x="60" y="244" class="sch-sm" text-anchor="end">MCF</text><text x="282" y="244" class="sch-sm">MCR</text>
 <rect x="95" y="428" width="150" height="24" class="sch-box"/><text x="252" y="445" class="sch-lbl">TB2</text>
 <text x="170" y="560" class="sch-sm" text-anchor="middle">1φ 3/4HP 大門電動機（附電磁煞車）</text>
-<path d="M148,510 H132 V526 M124,526 H140 M127,530 H137 M130,534 H134" class="sch-deco"/>
+<path d="M148,510 H64" class="sch-deco"/>
+<path d="M64,540 V550 M56,550 H72 M59,554 H69 M62,558 H66" class="sch-gnd"/>
 <text x="170" y="600" class="sch-sm" text-anchor="middle">簡化示意：MCF 正轉（開門）、MCR 對調兩線反轉（關門）</text>
 <text x="170" y="616" class="sch-sm" text-anchor="middle">實際的單相電動機接線見官方電路圖</text>`,
   },

@@ -77,8 +77,9 @@ const teacherSteps: TeacherStep[] = [
   { n: 28, text: 'X3/8(b) → X4/11', chain: 'X3.8 > X4.11' },
   { n: 29, text: 'X4/8(b) → MCF/b左（互鎖）', chain: 'X4.8 > MCF.b左上' },
   { n: 30, text: 'MCF/b左 → (MCR) → ⊘10 → R2', chain: 'MCF.b左下 > MCR.A1 > ⊘10 > R2_TB.1' },
-  { n: 31, text: '光電開關配線板接地：TB5/G → G 端子板（2mm² 綠線）', chain: 'TB5.12 > G_BAR.G3' },
-  { n: 32, text: '設備接地：G 端子板 → E（2mm² 綠線）', chain: 'G_BAR.G2 > E.E1' },
+  { n: 31, text: '光電開關配線板接地：TB5/G → G 端子板（2mm² 綠線）', chain: 'TB5.12 > G_BAR.G1' },
+  { n: 32, text: '電動機設備接地：TB2/G → G 端子板（2mm² 綠線）', chain: 'TB2.G > G_BAR.G2' },
+  { n: 33, text: '控制箱設備接地：G 端子板 → E（2mm² 綠線）', chain: 'G_BAR.G3 > E.E2' },
 ];
 
 const MC_SPEC = 'AC 1φ 220V 2.2kW (3HP), coil 220V, 3P, 輔助接點 2a2b；可逆式、機械互鎖';
@@ -113,8 +114,8 @@ export const Q2_6: QuestionDef = {
     place('RY3', 'X4', 'device', 268, 438, { desc: '門內有人（PH2）' }),
     place('TRI', 'TR5', 'device', 337, 440, { desc: '門全開後等多久才關門', timerSec: 2.5 }),
     place('TB16', 'TB3', 'device', 452, 145),
-    // 底排：TB2（電動機，僅顯示）、TB5（光電開關引接）、G
-    place('TB4M', 'TB2', 'device', 27, 630, { display: true, desc: '1φ 3/4HP', spec: '4P, 600V, 20A' }),
+    // 底排：TB2（電動機，主電路已配妥，G 格的外殼接地由考生接）、TB5（光電開關引接）、G
+    place('TB4M', 'TB2', 'device', 27, 630, { desc: '1φ 3/4HP', spec: '4P, 600V, 20A' }),
     place('TB12', 'TB5', 'device', 200, 636, { label: 'TB5（光電開關引接）', spec: '10P, 600V, 20A' }),
     place('GBAR', 'G_BAR', 'device', 400, 620, { label: 'G' }),
     // 控制箱外：接地極 E、光電開關（固定在另一塊配線板上）
@@ -152,6 +153,8 @@ export const Q2_6: QuestionDef = {
   passThrough,
   timerDefaultSec: 5,
   teacherSteps,
+  // 接地線線徑依官方材料表（應檢人檢定用材料的綠線與「設備接地線用」O 型壓接端子）
+  groundMm2: { E: 2, TB2: 2, default: 2 },
   images: { circuit: circuitImg, layout: layoutImg },
   schematic: Q2_6_SCHEMATIC,
   scene: { kind: 'door', open: 'MCF', close: 'MCR', lsOpen: 'LS1', lsClose: 'LS2', ph: ['PH1', 'PH2'], lamps: ['Y1', 'Y2'], thry: 'THRY', ems: 'EMS' },

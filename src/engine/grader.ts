@@ -72,7 +72,7 @@ export function structuralChecks(q: QuestionDef, wires: Wire[]): { major: Findin
   // 每一器具均需配線使用
   for (const d of q.devices) {
     if (d.display || d.id === 'TB1' || d.kind === 'GBAR' || d.kind === 'EBAR') continue;   // 接地另外判
-    if (!defOf(d.kind).terminals.some(t => t.wireable !== false)) continue;
+    if (!defOf(d.kind).terminals.some(t => t.wireable !== false && t.role !== 'ground')) continue;   // 只有接地端子可接的（電動機端子台）由接地那一段判
     if (!usedDevices.has(d.id)) major.push({ code: 'M1', text: `器具 ${d.label ?? d.id} 未配線使用（未完工）` });
   }
   // 控制電路必須接至 NFB 負載側
@@ -93,17 +93,18 @@ export function structuralChecks(q: QuestionDef, wires: Wire[]): { major: Findin
   for (const w of wires) {
     if (!groundOk(q, w.a, w.b)) major.push({ code: 'M11', text: `接地端子與控制電路相接 ${w.a} ↔ ${w.b}`, terminals: [w.a, w.b] });
   }
-  // 器具上需接地的端子（61F-G 的 E3）：經導線／引接線要連到 G 端子板
+  // 器具上需接地的端子（電動機端子台的 G、61F-G 的 E3、光電開關配線板）：經導線／引接線要連到 G 端子板
   if (gbar) {
     const uf = new UnionFind();
     for (const w of wires) uf.union(w.a, w.b);
     for (const p of q.passThrough) uf.union(p.a, p.b);
     for (const d of q.devices) {
-      if (d.kind === 'GBAR' || d.kind === 'EBAR' || d.kind === 'TB4M' || d.kind === 'TB4W' || d.kind === 'ELEC') continue;
+      if (d.kind === 'GBAR' || d.kind === 'EBAR' || d.kind === 'ELEC') continue;
+      const motor = d.kind === 'TB2' || d.kind === 'TB4M' || d.kind === 'TB4W';
       for (const t of defOf(d.kind).terminals) {
         if (t.role !== 'ground') continue;
         const tid = `${d.id}.${t.id}`;
-        if (!defOf(gbar.kind).terminals.some(g => uf.same(tid, `${gbar.id}.${g.id}`))) major.push({ code: 'M11', text: `${d.label ?? d.id} 的 ${t.id} 未施行接地（須接至 G 端子板）`, terminals: [tid] });
+        if (!defOf(gbar.kind).terminals.some(g => uf.same(tid, `${gbar.id}.${g.id}`))) major.push({ code: 'M11', text: motor ? `電動機未施作設備接地：${d.label ?? d.id} 的 G 須接至 G 端子板` : `${d.label ?? d.id} 的 ${t.id} 未施行接地（須接至 G 端子板）`, terminals: [tid] });
       }
     }
     // 題目指定要接地的點（第八題：比壓器、比流器的二次側）

@@ -1,5 +1,6 @@
 import type { QuestionDef, Wire, DeviceInstance } from '../model/types';
-import { defOf, KIND_NAME, KIND_NOTE, ROLE_COLOR, ROLE_NAME, specOf, LEAD_TB, DOOR_TB } from '../library';
+import { defOf, KIND_NAME, KIND_NOTE, ROLE_COLOR, ROLE_NAME, specOf, LEAD_TB, DOOR_TB, isGroundWire } from '../library';
+import { expandChainOf } from '../model/questions/common';
 import type { Simulator } from '../engine/simulator';
 import { buildDeviceDiagram } from './deviceDiagram';
 import { preSource, spareTerminals } from '../model/preWired';
@@ -126,7 +127,19 @@ export class InfoCard {
     if (d.kind === 'TR') this.root.appendChild(h('div', 'card-note', '底座前視：上排 6 5 4 3、下排 7 8 1 2（OMRON P2CF-08 / PF083A）。2-7 電源，8 共用；8-5 Y 輸出（通電即閉、計時到打開），8-6 Δ 輸出（計時到閉合）。'));
     if (d.kind === 'TRF') this.root.appendChild(h('div', 'card-note', '斷電延遲（OFF-delay）：2-7 電源、8 共用；8-5 延時 b、8-6 延時 a。線圈得電接點立即切換，斷電後延遲設定秒數才復歸（停電期間照樣計時）。腳位為常見排列的假設。'));
     if (d.kind === 'KR') this.root.appendChild(h('div', 'card-note', '保持電驛（2c，11 腳）：SC（2-10）得電 → 設定並機械保持；RC（5-7）得電 → 復歸。停電不改變狀態。接點一：1 共用、4 a、3 b；接點二：11 共用、8 a、9 b。腳位為常見配置的假設。'));
-    if (d.kind === 'GBAR' || d.kind === 'EBAR') this.root.appendChild(h('div', 'card-note', '設備接地（題目說明二）：控制箱的接地線端子板 G 必須以 8mm² 綠線接至檢定崗位的接地極端子板 E。接地端子只能與接地端子相接，接上後自動畫成接地線。'));
+    if (d.kind === 'GBAR' || d.kind === 'EBAR') {
+      this.root.appendChild(h('div', 'card-note', '設備接地（題目說明二）：控制箱的接地線端子板 G 必須接至檢定崗位的接地極端子板 E；電動機外殼等設備的接地線接到 G 端子板。接地端子只能與接地端子相接，接上後自動畫成綠色接地線。'));
+      // 本題的接地線：參考接線裡兩端都是接地的那幾步（端點與線徑）
+      const gs = this.q.teacherSteps.filter(s => { const ws = expandChainOf(this.q.devices, s.chain, s.n); return ws.length > 0 && ws.every(w => isGroundWire(this.q, w)); });
+      if (gs.length) {
+        const box = h('div', 'card-note ground-list');
+        box.appendChild(h('b', '', `本題的接地線（${gs.length} 條，都用綠線、兩端壓接端子；線徑不可以小代大）`));
+        const ol = h('ol', '');
+        for (const s of gs) ol.appendChild(h('li', '', `${s.text}　〔${s.chain.replace(/\s*>\s*/g, ' → ')}〕`));
+        box.appendChild(ol);
+        this.root.appendChild(box);
+      }
+    }
     if (d.kind === 'MC') this.root.appendChild(h('div', 'card-note', '線圈 A1 在右上（a右上之上）、A2 在左下（a左下之下）。左右側掛輔助接點塊各含 1a1b；每塊由上到下為 a、b、b、a（a 接點在外側、b 接點在中間）。副標為 IEC 編號，考場以現場器具標示為準。'));
     if (d.kind === 'THRY') this.root.appendChild(h('div', 'card-note', '1c 型：c 為共用點（95），b 常閉（96）接控制電源回路，a 常開（98）接蜂鳴器。'));
     if (['PT', 'CT', 'WH', 'VARH', 'PFM', 'VM', 'AM', 'VS', 'AS', 'DFL', 'TB3P', 'TBLD'].includes(d.kind) && KIND_NOTE[d.kind]) this.root.appendChild(h('div', 'card-note', KIND_NOTE[d.kind]!));
@@ -152,7 +165,8 @@ export class InfoCard {
     if (d.kind === 'TRREC') this.root.appendChild(h('div', 'card-note', '變壓器 220V/24V＋橋式整流器：一次側引接至 TB6、直流輸出引接至 TB5，請在 TB6／TB5 接線。固定在底板，視為已接地。'));
     if (d.kind === 'CNT') this.root.appendChild(h('div', 'card-note', '計數器：AC 接電源；+12V 經 LS 接到 CNT（計數）、經限時電驛接點接到 RST（復歸）；計到設定值 c-a 閉合。8 條引線引接至 8P 小 TB，請在小 TB 接線；順序以崗位參考圖為準。'));
     if (d.kind === 'LS') this.root.appendChild(h('div', 'card-note', '柱塞型限制開關：c 共用、a 壓下時閉、b 壓下時開，引接至 3P 小 TB。通電測試按住＝壓下。'));
-    if (d.kind === 'TB4W') this.root.appendChild(h('div', 'card-note', '電動機端子台：直流煞車的兩條線接到 U、W（哪一條接哪一邊都可以）。G 為電動機外殼接地，已配妥。'));
+    if (d.kind === 'TB4W') this.root.appendChild(h('div', 'card-note', '電動機端子台：直流煞車的兩條線接到 U、W（哪一條接哪一邊都可以）。G 為電動機外殼接地，要自己用綠線接到 G 端子板。'));
+    if (d.kind === 'TB2' || d.kind === 'TB4M') this.root.appendChild(h('div', 'card-note', '主電路端子台：U V W（X Y Z）已配妥並引到電動機。G 是電動機外殼接地：下排已引到電動機，上排要自己用綠線接到 G 端子板（電動機及控制箱均須施作設備接地）。'));
     if (d.kind === 'LC2') this.root.appendChild(h('div', 'card-note', '61F-G2（雙用型）：S0-S2 電源；U1（Tc1／Ta1／Tb1）在 E1 與 E3 相通時動作，U2（Tc2／Ta2）在 E4 與 E3 相通（異常水位）時動作；E3 需接地。本體引線已配至 TB5，請在 TB5 接線。'));
     if (d.kind === 'BS') this.root.appendChild(h('div', 'card-note', '水銀浮球開關（仰角式 1a）：浮起到向上仰角時閉合，落到向下仰角才打開。兩條引線不分極性，已配至 TB7：一條接 E3、另一條接 E1（BS1）或 E4（BS2）。通電測試可點浮球用手抬起／放下。'));
     if (d.kind === 'COS') this.root.appendChild(h('div', 'card-note', '二段式切換開關：M 接點（手動，b）與 A 接點（自動，a）各自兩端引接到 4P 小 TB（M M A A）；電路圖上的共用點要自己從 M 跨接到 A。'));

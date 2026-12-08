@@ -270,9 +270,12 @@ button { font-family: inherit; }
 .motor-text { fill: #f1f3f5; text-anchor: middle; font-weight: 800; pointer-events: none; font-family: var(--font); }
 .device .gbar-copper { fill: #c98a4b; stroke: #8a5a2b; stroke-width: .8; }
 .device .ebar-zone { fill: none; stroke: #6b7078; stroke-width: .7; stroke-dasharray: 3 2; }
-/* 接地線：8mm² 綠線，比控制線（1.25mm² 黃）粗 */
+/* 接地線：綠線，比控制線（1.25mm² 黃）粗；粗細依線徑（2／3.5／5.5／8mm²） */
 .wire.ground { stroke: #2f9e44; stroke-width: 4.2; }
-.wire.ground.thin { stroke-width: 2.6; }
+.wire.ground.thin, .wire.ground.g20 { stroke-width: 2.6; }
+.wire.ground.g35 { stroke-width: 3.2; }
+.wire.ground.g55 { stroke-width: 3.8; }
+.wire.ground.g80 { stroke-width: 4.5; }
 .gnd-symbol { fill: none; stroke: #2f9e44; stroke-width: 1.2; stroke-linecap: round; }
 .tb2-g { fill: #2f9e44; font-weight: 800; pointer-events: none; font-family: var(--font); }
 /* TH-RY 操作區 */
@@ -481,6 +484,9 @@ button { font-family: inherit; }
 .card-legend { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
 .card-legend span { font-size: 12px; padding: 2px 8px; border-radius: 10px; color: #1b1f24; font-weight: 700; }
 .card-note { color: var(--muted); font-size: 12px; margin-top: 6px; line-height: 1.6; }
+.card-note.ground-list b { color: var(--text, inherit); font-weight: 600; }
+.card-note.ground-list ol { margin: 4px 0 0; padding-left: 20px; }
+.card-note.ground-list li { margin: 2px 0; }
 
 /* ---------- 抽屜 ---------- */
 .drawer-tabs { display: flex; border-bottom: 1px solid var(--line); }

@@ -3,7 +3,7 @@ import { Q2_1, teacherWires } from '../model/questions/q2-1';
 import { teacherWiresOf } from '../model/questions/common';
 import { grade, runScenario, structuralChecks, diffHints } from './grader';
 import { Simulator } from './simulator';
-import { isGroundWire } from '../library';
+import { isGroundWire, groundMm2, defOf } from '../library';
 
 const ref = () => teacherWires();
 
@@ -81,18 +81,33 @@ describe('通用接線鏈展開', () => {
   });
 });
 
-describe('設備接地（G → E）', () => {
-  it('參考接線含 G→E，且畫成接地線', () => {
+describe('設備接地（電動機 → G、G → E）', () => {
+  it('參考接線含電動機接地與 G→E，都畫成接地線，線徑 8mm²', () => {
     const g = ref().filter(w => isGroundWire(Q2_1.devices, w));
-    expect(g.map(w => `${w.a}-${w.b}`)).toEqual(['G_BAR.G2-E.E1']);
+    expect(g.map(w => `${w.a}-${w.b}`)).toEqual(['TB2.G-G_BAR.G1', 'G_BAR.G2-E.E1']);
+    expect(g.map(w => groundMm2(Q2_1, w))).toEqual([8, 8]);
     expect(isGroundWire(Q2_1.devices, { a: 'MCF.A1', b: 'MCF.A2' })).toBe(false);
   });
   it('沒接 G→E：重大缺點「未施作設備接地」', () => {
-    const w = ref().filter(x => !isGroundWire(Q2_1.devices, x));
-    expect(structuralChecks(Q2_1, w).major.map(f => f.code)).toEqual(['M11']);
+    const w = ref().filter(x => !(x.a === 'G_BAR.G2' && x.b === 'E.E1'));
+    const m = structuralChecks(Q2_1, w).major;
+    expect(m.map(f => f.code)).toEqual(['M11']);
+    expect(m[0].text).toContain('G 端子板未接至檢定崗位 E');
+  });
+  it('沒接電動機的接地線（TB2/G → G 端子板）：重大缺點，而且不會另外報「TB2 未配線使用」', () => {
+    const w = ref().filter(x => x.a !== 'TB2.G');
+    const m = structuralChecks(Q2_1, w).major;
+    expect(m.map(f => f.code)).toEqual(['M11']);
+    expect(m[0].text).toContain('電動機未施作設備接地');
+    expect(m[0].terminals).toEqual(['TB2.G']);
+  });
+  it('TB2 只有 G 格可以接線，主電路的 U～Z 仍是已配妥', () => {
+    const ts = defOf('TB2').terminals;
+    expect(ts.filter(t => t.wireable !== false).map(t => t.id)).toEqual(['G']);
+    expect(ts.find(t => t.id === 'G')!.role).toBe('ground');
   });
   it('接到 G 的另一顆螺絲、E 的另一顆也算對（沒有差異提示）', () => {
-    const w = ref().map(x => isGroundWire(Q2_1.devices, x) ? { ...x, a: 'G_BAR.G4', b: 'E.E3' } : x);
+    const w = ref().map(x => x.b === 'E.E1' ? { ...x, a: 'G_BAR.G4', b: 'E.E3' } : x.a === 'TB2.G' ? { ...x, b: 'G_BAR.G5' } : x);
     expect(structuralChecks(Q2_1, w).major).toEqual([]);
     expect(diffHints(Q2_1, w)).toEqual([]);
   });

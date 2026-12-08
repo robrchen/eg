@@ -63,7 +63,8 @@ const teacherSteps: TeacherStep[] = [
   { n: 27, text: 'TH-RY/b → TR1/7 → TR2/7 → TR3/7 → (MCS) → (MCD) → MCF/b左 → MCR/b左 → ⊘12 → R1 → R2 → R3',
     chain: 'THRY_TB.2 > TR1.7 > TR2.7 > TR3.7 > MCS.A2 > MCD.A2 > MCF.b左下 > MCR.b左下 > ⊘12 > R1_TB.3 > R2_TB.3 > R3_TB.3' },
   { n: 28, text: 'D-F(T) → TH-RY/c → ⊘13 → G', chain: 'DF2.下 > THRY_TB.1 > ⊘13 > G_TB.3' },
-  { n: 29, text: '設備接地：G 端子板 → E（8mm² 綠線）', chain: 'G_BAR.G2 > E.E1' },
+  { n: 29, text: '電動機設備接地：TB2/G → G 端子板（8mm² 綠線）', chain: 'TB2.G > G_BAR.G1' },
+  { n: 30, text: '控制箱設備接地：G 端子板 → E（8mm² 綠線）', chain: 'G_BAR.G2 > E.E1' },
 ];
 
 const on = (st: Record<string, boolean>) => st;
@@ -95,7 +96,7 @@ export const Q2_2: QuestionDef = {
     place('MC', 'MCD', 'device', 142, 440, { desc: 'Δ 運轉用', spec: 'AC 220V 7.5kW (10HP), coil 220V, 3P, 輔助接點 2a2b' }),
     place('MC', 'MCS', 'device', 272, 440, { desc: 'Y 啟動用', spec: 'AC 220V 5.5kW (7.5HP), coil 220V, 3P, 輔助接點 2a2b' }),
     place('TB16', 'TB3', 'device', 438, 126),
-    place('TB2', 'TB2', 'device', 30, 630, { display: true }),
+    place('TB2', 'TB2', 'device', 30, 630),
     place('GBAR', 'G_BAR', 'device', 400, 612, { label: 'G' }),
     // 接地極端子板 E：檢定崗位備妥、在控制箱外（器具板下緣之外）
     place('EBAR', 'E', 'device', 410, 724, { label: 'E', desc: '檢定崗位接地極（控制箱外）' }),
@@ -132,6 +133,8 @@ export const Q2_2: QuestionDef = {
   passThrough,
   timerDefaultSec: 5,
   teacherSteps,
+  // 接地線線徑依官方材料表（應檢人檢定用材料的綠線與「設備接地線用」O 型壓接端子）
+  groundMm2: { E: 8, TB2: 8 },
   images: { circuit: circuitImg, layout: layoutImg },
   schematic: Q2_2_SCHEMATIC,
   scenarios: [

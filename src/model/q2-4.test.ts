@@ -5,7 +5,7 @@ import { connectivity, mainPhases } from './schematic';
 import { elementError, netMismatches, coverage, pinClashes } from './schematicCheck';
 import { structuralChecks, runScenario, grade } from '../engine/grader';
 import { Simulator } from '../engine/simulator';
-import { defOf, overlaps, specOf, isGroundTerm, isFloatLead, groundOk, isGroundWire } from '../library';
+import { defOf, overlaps, specOf, isGroundTerm, isFloatLead, groundOk, isGroundWire, groundMm2 } from '../library';
 import { computeProgress } from './schemProgress';
 import { spareTerminals } from './preWired';
 
@@ -59,6 +59,15 @@ describe('第二站第四題 題目資料', () => {
   it('沒接 E3 接地線 → 重大缺點', () => {
     const w = ref.filter(x => !(x.a === 'TB5.10' && x.b === 'G_BAR.G3'));
     expect(structuralChecks(q, w).major.some(f => f.text.includes('E3'))).toBe(true);
+  });
+
+  it('電動機的接地線（TB2/G、TB6/G → G 端子板）各自要接；接地線線徑依材料表', () => {
+    for (const tb of ['TB2', 'TB6']) {
+      const w = ref.filter(x => x.a !== `${tb}.G`);
+      expect(structuralChecks(q, w).major.map(f => f.terminals)).toEqual([[`${tb}.G`]]);
+    }
+    const mm = (a: string) => groundMm2(q, ref.find(x => x.a === a)!);
+    expect([mm('TB2.G'), mm('TB6.G'), mm('TB5.10'), mm('G_BAR.G4')]).toEqual([3.5, 3.5, 2, 5.5]);
   });
 });
 

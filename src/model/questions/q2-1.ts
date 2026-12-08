@@ -28,7 +28,7 @@ const preWired: PassThrough[] = [
 ];
 const passThrough: PassThrough[] = [...doorLinks, ...preWired];
 
-/** 老師 18 步驟。⊘n = 過門線 TB3.n ↔ TB4.n；括號線圈以 A1/A2 明示；> 為串接。 */
+/** 老師 18 步驟（19、20 是設備接地）。⊘n = 過門線 TB3.n ↔ TB4.n；括號線圈以 A1/A2 明示；> 為串接。 */
 const teacherSteps: TeacherStep[] = [
   { n: 1, text: 'NFB/A → DF1', chain: 'NFB.A > DF1.上' },
   { n: 2, text: 'DF1 → MCF/b右 → ⊘1 → BZ → OFF/b', chain: 'DF1.下 > MCF.b右上 > ⊘1 > BZ_TB.1 > OFF_TB.1' },
@@ -50,7 +50,8 @@ const teacherSteps: TeacherStep[] = [
   { n: 16, text: 'MCS/b → (MCD 線圈) → ⊘9 → R', chain: 'MCS.b左下 > MCD.A1 > ⊘9 > R_TB.1' },
   { n: 17, text: 'MCF/b右 → MCR/b右', chain: 'MCF.b右下 > MCR.b右上' },
   { n: 18, text: 'MCR/b右 → ⊘10 → G', chain: 'MCR.b右下 > ⊘10 > G_TB.1' },
-  { n: 19, text: '設備接地：G 端子板 → E（8mm² 綠線）', chain: 'G_BAR.G2 > E.E1' },
+  { n: 19, text: '電動機設備接地：TB2/G → G 端子板（8mm² 綠線）', chain: 'TB2.G > G_BAR.G1' },
+  { n: 20, text: '控制箱設備接地：G 端子板 → E（8mm² 綠線）', chain: 'G_BAR.G2 > E.E1' },
 ];
 
 const OPERATOR_DEVICES = new Set(['FWD', 'REV', 'OFF', 'R', 'Y', 'G', 'BZ', 'TB4', 'FWD_TB', 'REV_TB', 'OFF_TB', 'R_TB', 'Y_TB', 'G_TB', 'BZ_TB']);
@@ -100,7 +101,7 @@ export const Q2_1: QuestionDef = {
     place('MC', 'MCD', 'device', 142, 440, { desc: 'Δ 運轉用', spec: 'AC 220V 7.5kW (10HP), coil 220V, 3P, 輔助接點 2a2b' }),
     place('MC', 'MCS', 'device', 272, 440, { desc: 'Y 啟動用', spec: 'AC 220V 5.5kW (7.5HP), coil 220V, 3P, 輔助接點 2a2b' }),
     place('TB16', 'TB3', 'device', 438, 126),
-    place('TB2', 'TB2', 'device', 30, 630, { display: true }),
+    place('TB2', 'TB2', 'device', 30, 630),
     place('GBAR', 'G_BAR', 'device', 400, 612, { label: 'G' }),
     // 接地極端子板 E：檢定崗位備妥、在控制箱外（器具板下緣之外）
     place('EBAR', 'E', 'device', 410, 724, { label: 'E', desc: '檢定崗位接地極（控制箱外）' }),
@@ -136,6 +137,8 @@ export const Q2_1: QuestionDef = {
   passThrough,
   timerDefaultSec: 5,
   teacherSteps,
+  // 接地線線徑依官方材料表（應檢人檢定用材料的綠線與「設備接地線用」O 型壓接端子）
+  groundMm2: { E: 8, TB2: 8 },
   images: { circuit: circuitImg, layout: layoutImg },
   schematic: Q2_1_SCHEMATIC,
   scenarios: [

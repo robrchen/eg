@@ -256,7 +256,7 @@ function onTerminal(tid: string): void {
   if (store.countAt(tid) >= 2) { sfx.error(); toast(`${tid} 已接 2 條線`, 'bad'); return; }
   if (store.hasWire(pending, tid)) { sfx.error(); toast('這兩個端子已經有導線', 'bad'); return; }
   if (store.state.mainDone && powerWireClass(q.devices, { a: pending, b: tid })) { sfx.error(); toast('主線路已設成「已接好」，不用再接；要自己接請到 ☰ 或導線分頁切換', 'bad'); return; }
-  if (!groundOk(q, pending, tid)) { sfx.error(); toast('接地端子只能與接地端子相接（G ↔ E、E3 ↔ G，綠色接地線）', 'bad'); return; }
+  if (!groundOk(q, pending, tid)) { sfx.error(); toast('接地端子只能與接地端子相接（G ↔ E、電動機 G ↔ G 端子板、E3 ↔ G，綠色接地線）', 'bad'); return; }
   const a = pending;
   if (store.state.mode === 'guide' && !guideAccepts(a, tid)) {
     sfx.error();

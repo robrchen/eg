@@ -63,6 +63,9 @@ export const Q2_2_SCHEMATIC: SchDiagram = {
     { id: 'mcfG', dev: 'MCF', kind: 'nc', x: 1420, y: 150, t: ['MCF.b右上', 'MCF.b右下'], note: 'b右' },
     { id: 'mcrG', dev: 'MCR', kind: 'nc', x: 1420, y: 250, t: ['MCR.b右上', 'MCR.b右下'], note: 'b右' },
     { id: 'lampG', dev: 'G', kind: 'lamp', x: 1420, y: 460, t: ['G.X1', 'G.X2'] },
+    // 電動機設備接地：TB 的 G 格（下排已引到電動機外殼）→ G 端子板，由考生配線（位置同第一題，畫在共用的主電路旁）
+    { id: 'gMT', dev: 'TB2', kind: 'term', x: 24, y: 500, t: ['TB2.G'], label: 'TB2 G' },
+    { id: 'gMB', dev: 'G_BAR', kind: 'term', x: 24, y: 530, t: ['G_BAR.G1'], label: 'G 端子板' },
   ],
   wires: [
     // 母線
@@ -111,6 +114,8 @@ export const Q2_2_SCHEMATIC: SchDiagram = {
     // 線圈／燈下端 → 共同線
     [[900, 480], [900, N1]], [[960, 480], [960, N1]], [[1020, 480], [1020, N1]], [[1080, 480], [1080, N1]],
     [[1140, 480], [1140, N1]], [[1200, 480], [1200, N1]], [[1280, 480], [1280, N1]], [[1340, 480], [1340, N1]],
+    // 電動機設備接地
+    [[24, 500], [24, 530]],
   ],
   main: Q2_1_SCHEMATIC.main,
 };

@@ -5,7 +5,7 @@ import { connectivity } from './schematic';
 import { elementError, netMismatches, coverage, pinClashes } from './schematicCheck';
 import { structuralChecks, runScenario, grade } from '../engine/grader';
 import { Simulator } from '../engine/simulator';
-import { defOf, overlaps, specOf, isGroundWire, meterWireClass } from '../library';
+import { defOf, overlaps, specOf, isGroundWire, meterWireClass, groundMm2 } from '../library';
 import { computeProgress } from './schemProgress';
 import type { Wire } from './types';
 
@@ -71,6 +71,9 @@ describe('第二站第八題 題目資料', () => {
     expect(cls('TB12.4', 'TB10.1')).toBe('ct');
     expect(cls('TB7.17', 'G_BAR.G5')).toBe('gnd');
     expect(cls('TB6.6', 'G_BAR.G3')).toBe('gnd');
+    // 線徑依材料表：外殼與 G→E 5.5mm²（O 型端子 12 只），PT／CT 二次側 2mm²
+    const mm = (a: string) => groundMm2(q, ref.find(x => x.a === a)!);
+    expect([mm('G_BAR.G1'), mm('TB2.G'), mm('TB6.10'), mm('TB7.14'), mm('TB7.17'), mm('TB6.6')]).toEqual([5.5, 5.5, 5.5, 5.5, 2, 2]);
     expect(cls('TB1.A', 'CT1.K')).toBe(null);
   });
 });
