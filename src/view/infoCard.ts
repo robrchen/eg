@@ -10,6 +10,8 @@ export interface CardEvents {
   togglePin(): void;
   /** 開器具設定視窗 */
   openSettings(): void;
+  /** 第八題：開三用電表量測教學（VS／AS） */
+  openProbe?(kind: 'VS' | 'AS'): void;
   canWire(): boolean;
 }
 
@@ -128,6 +130,13 @@ export class InfoCard {
     if (d.kind === 'MC') this.root.appendChild(h('div', 'card-note', '線圈 A1 在右上（a右上之上）、A2 在左下（a左下之下）。左右側掛輔助接點塊各含 1a1b；每塊由上到下為 a、b、b、a（a 接點在外側、b 接點在中間）。副標為 IEC 編號，考場以現場器具標示為準。'));
     if (d.kind === 'THRY') this.root.appendChild(h('div', 'card-note', '1c 型：c 為共用點（95），b 常閉（96）接控制電源回路，a 常開（98）接蜂鳴器。'));
     if (['PT', 'CT', 'WH', 'VARH', 'PFM', 'VM', 'AM', 'VS', 'AS', 'DFL', 'TB3P', 'TBLD'].includes(d.kind) && KIND_NOTE[d.kind]) this.root.appendChild(h('div', 'card-note', KIND_NOTE[d.kind]!));
+    if ((d.kind === 'VS' || d.kind === 'AS') && this.ev.openProbe) {
+      const k = d.kind;
+      const b = h('button', 'btn small', '🔧 三用電表怎麼量這顆開關的端子') as HTMLButtonElement;
+      b.onclick = () => this.ev.openProbe!(k);
+      const row = h('div', 'probe-entry'); row.appendChild(b);
+      this.root.appendChild(row);
+    }
     if (LEAD_TB.has(d.kind)) this.root.appendChild(h('div', 'card-note', '無編號端子台，考場已由器具本體引接（灰色虛線）。滑鼠停在端子上可看到它引接自哪個接點，等同用三用電表量通路。'));
     if (d.kind === 'RY') this.root.appendChild(h('div', 'card-note', '輔助電驛（2c，8 腳底座）：2-7 線圈；接點一 1 共用／4 a／3 b，接點二 8 共用／5 a／6 b。腳位為 MK2P 系列的常見排列。'));
     if (d.kind === 'MR') this.root.appendChild(h('div', 'card-note', '棘輪電驛（2c，8 腳底座）：線圈每得電一次接點翻轉一次並保持。1 共用／3 b（初始，第 1 台）／4 a（翻轉後，第 2 台）；8 共用／6 b／5 a。'));

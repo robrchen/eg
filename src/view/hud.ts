@@ -36,6 +36,8 @@ export interface HudCallbacks {
   showSide(tab: 'card' | 'drawer'): void;
   undo(): void;
   openDrill(): void;
+  /** 三用電表量切換開關（VS／AS）端子的教學；題目沒有切換開關就是 null */
+  openProbe: (() => void) | null;
 }
 
 const h = (tag: string, cls = '', html = ''): HTMLElement => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
@@ -137,6 +139,7 @@ export class Hud {
     item('器具位置圖', () => this.cb.showImage('layout'));
     item('器具庫（所有器具腳位）', () => this.cb.showLibrary());
     item('練習模式（腳位 c／a／b、計時連勝）', () => this.cb.openDrill());
+    if (this.cb.openProbe) item('三用電表量 VS／AS 的端子（教學）', () => this.cb.openProbe!());
     dd.appendChild(document.createElement('hr'));
     item('復原上一步 (Ctrl+Z)', () => this.cb.undo());
     item('匯出接線 JSON', () => this.cb.exportJSON());
@@ -193,6 +196,14 @@ export class Hud {
       row.appendChild(b);
       w.pane.appendChild(row);
     }
+    if (this.cb.openProbe) {
+      // 第八題：考場的 VS／AS 端子沒有標示，接線前要先量
+      const row = h('div', 'probe-entry');
+      const b = btn('🔧 三用電表量 VS／AS 的端子', 'small', () => this.cb.openProbe!());
+      b.title = '考場的切換開關引接到端子台，每一格是哪個端子沒有標示，接線前要自己用三用電表量';
+      row.append(b, h('span', '', '考場沒有標示，接線前要自己量'));
+      w.pane.appendChild(row);
+    }
     w.pane.appendChild(this.wireList);
     // 通電
     const s = mk('sim', '通電');
@@ -227,6 +238,7 @@ export class Hud {
     this.demoOwn = h('div', 'hint');
     const dRow = h('div', 'row');
     dRow.append(btn('看懂了，自己接線 ▶', 'small primary', () => this.cb.setMode('wire')), btn('照步驟引導接', 'small', () => this.cb.setMode('guide')));
+    if (this.cb.openProbe) dRow.append(btn('🔧 學量 VS／AS 的端子', 'small', () => this.cb.openProbe!()));
     this.demoBar.append(this.demoOwn, dRow);
     this.simHint = h('div', 'hint', split
       ? `「看動作」或「通電測試」中，用 ATS 盤上的 NFB1（常用電源）、NFB2（備用電源）把手模擬停電、復電。${fixed ? `<br>${fixed}（為了好練習設得比考場短）。` : ''}`

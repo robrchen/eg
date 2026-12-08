@@ -28,6 +28,8 @@ export const sfx = {
   error() { blip(180, 160, 'square', 0.05); },
   step() { blip(523, 80, 'sine', 0.06); setTimeout(() => blip(784, 120, 'sine', 0.06), 90); },
   click() { blip(1200, 30, 'square', 0.02); },
+  /** 三用電表蜂鳴檔：導通 */
+  beep() { blip(2300, 160, 'square', 0.035); },
   buzzer(on: boolean) {
     const a = ac(); if (!a) return;
     if (on && enabled && !bz) {

@@ -19,6 +19,7 @@ import { buildChecklist } from './view/checklist';
 import { referenceNets } from './model/schematic';
 import { DrillView } from './drill/view';
 import { openDeviceDialog } from './view/deviceDialog';
+import { openProbeTrainer } from './view/probeTrainer';
 import { Scene } from './view/scene';
 import { PumpScene } from './view/scenePump';
 import { SumpScene } from './view/sceneSump';
@@ -338,6 +339,27 @@ function removeWiresWhere(pred: (w: Wire) => boolean, what: string): void {
   toast(`已刪除 ${what} 的 ${ids.length} 條線（Ctrl+Z 復原）`, 'ok');
 }
 
+/* ---------- 三用電表量測教學（第八題的 VS／AS） ---------- */
+const hasSwitch = q.devices.some(d => d.kind === 'VS' || d.kind === 'AS');
+/** 這個器具是切換開關，或是它的引接端子台 → 回傳哪一種開關 */
+function probeKindOf(dev: string): 'VS' | 'AS' | null {
+  const kindOf = (id: string) => q.devices.find(d => d.id === id)?.kind;
+  const k = kindOf(dev);
+  if (k === 'VS' || k === 'AS') return k;
+  for (const p of q.passThrough ?? []) {
+    const [a, b] = [p.a, p.b].map(t => t.slice(0, t.lastIndexOf('.')));
+    const other = a === dev ? b : b === dev ? a : null;
+    const ok = other ? kindOf(other) : undefined;
+    if (ok === 'VS' || ok === 'AS') return ok;
+  }
+  return null;
+}
+function openProbe(kind: 'VS' | 'AS' = 'VS'): void {
+  // 量測是斷電做的：通電中的蜂鳴器先停；看動作關掉視窗後照常繼續
+  sfx.buzzer(false);
+  openProbeTrainer(kind);
+}
+
 /* ---------- 右鍵選單 ---------- */
 const wireName = (w: Wire) => `${w.a} ↔ ${w.b}`;
 function menuItems(kind: 'terminal' | 'wire' | 'device' | 'blank', id: string | null, mx = 0, my = 0): MenuItem[] {
@@ -373,6 +395,8 @@ function menuItems(kind: 'terminal' | 'wire' | 'device' | 'blank', id: string | 
     const inst = q.devices.find(d => d.id === id);
     const name = inst?.label ?? id;
     items.push(pinItem(id), { label: '⚙ 設定…', hint: '雙擊', action: () => openSettings(id) });
+    const sw = probeKindOf(id);
+    if (sw) items.push({ label: `🔧 三用電表量 ${sw} 的端子（教學）`, action: () => openProbe(sw) });
     if (sim && (inst?.kind === 'THRY' || inst?.kind === 'THRY2')) { const tr = !!sim.state.get(id)?.tripped; items.push({ label: tr ? `${name} 復歸` : `${name} 跳脫（模擬過載）`, danger: !tr, action: () => act(s => s.trip(id, !tr)) }); }
     const ws = devWires(id);
     if (canWire() && ws.length) items.push({ sep: true }, { label: `刪除 ${name} 的所有導線`, hint: `${ws.length} 條`, danger: true, action: () => removeWiresWhere(w => devOf(w.a) === id || devOf(w.b) === id, name) });
@@ -404,6 +428,7 @@ const card = new InfoCard(document.getElementById('info-card')!, q, {
   terminalHover: (tid, x, y) => onTerminalHover(tid, x, y),
   togglePin: () => { cardPinned = cardPinned ? null : card.current(); updateCard(); },
   openSettings: () => { const id = card.current(); if (id) openSettings(id); },
+  openProbe: kind => openProbe(kind),
 });
 function cardState() { return { wires: store.state.wires, pending, targets: guideTargets(), sim }; }
 function updateCard(): void {
@@ -612,6 +637,7 @@ const hud = new Hud(q, store, {
   showPanel, showAll, showSide,
   undo,
   openDrill,
+  openProbe: hasSwitch ? () => openProbe() : null,
 });
 /* ---------- 動作檢查清單、動作解說（通電分頁） ---------- */
 hud.mount('sim', buildChecklist(q, {
