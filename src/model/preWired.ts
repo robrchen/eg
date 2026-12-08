@@ -1,5 +1,5 @@
 import type { QuestionDef, TerminalDef } from './types';
-import { defOf } from '../library';
+import { defOf, LEAD_TB } from '../library';
 
 /**
  * 考場預先引接的小端子台（TBM3 / TBM4）相關查詢。
@@ -23,7 +23,7 @@ export function spareTerminals(q: QuestionDef): Set<string> {
   for (const p of q.passThrough) { linked.add(p.a); linked.add(p.b); }
   const out = new Set<string>();
   for (const d of q.devices) {
-    if (d.kind !== 'TBM3' && d.kind !== 'TBM4' && d.kind !== 'TB8' && d.kind !== 'TB12') continue;   // TBL（有編號）的空格由器具定義決定，不在這裡算
+    if (!LEAD_TB.has(d.kind)) continue;   // TBL（有編號）的空格由器具定義決定，不在這裡算
     for (const t of defOf(d.kind).terminals) {
       const tid = `${d.id}.${t.id}`;
       if (!linked.has(tid)) out.add(tid);

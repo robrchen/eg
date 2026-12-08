@@ -4,6 +4,7 @@
  * 只是說明文字，不會自己操作；點步驟會把鏡頭帶到那個器具。
  */
 import type { QuestionDef, SimAction } from '../model/types';
+import { SEL_POS } from '../library/meters';
 
 export interface ChecklistEvents {
   /** 找到這個器具（鏡頭帶過去、閃一下） */
@@ -33,6 +34,7 @@ export function stepText(q: QuestionDef, st: SimAction): { kind: 'do' | 'see'; t
       const to = k === 'COS' ? (st.on ? '切到自動 A' : '切到手動 M') : k === 'FS' ? (st.on ? '有水（浮起）' : '無水（落下）') : k === 'PH' ? (st.on ? '有人' : '沒人') : k === 'BS' ? (st.on ? '抬起' : '放下') : st.on ? '動作' : '復歸';
       return { kind: 'do', text: `${name(st.device)} ${to}`, dev: st.device };
     }
+    case 'sel': return { kind: 'do', text: `${name(st.device)} 切到 ${SEL_POS[inst(st.device)?.kind as 'VS' | 'AS']?.[st.pos] ?? st.pos}（點旋鈕換檔）`, dev: st.device };
     case 'level': return { kind: 'do', text: `水位調到 ${Math.round(st.value * 100)}%（場景裡的水位鈕）` };
     case 'expect': return { kind: 'see', text: st.note };
   }

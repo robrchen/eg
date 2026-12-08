@@ -1,6 +1,7 @@
 import type { DeviceInstance, ElementDef, QuestionDef, Wire } from '../model/types';
 import { defOf } from '../library';
 import { UnionFind } from './netlist';
+import { solveMeters, type LoadSpec, type MeterResult } from './metering';
 
 export interface DevState {
   actuated: boolean;   // 線圈得電（MC）/ 計時中（TR）
@@ -13,6 +14,7 @@ export interface DevState {
   actuated2: boolean;  // 61F-G2 第二組電驛 U2（異常水位）
   count: number;       // 計數器目前的計數值
   edge: boolean;       // 計數器 COUNT IN 上一個 tick 的準位（抓上升緣用）
+  pos: number;         // 多段切換開關（VS／AS）目前的檔位，0＝OFF
 }
 
 export interface ElementInst {
@@ -23,7 +25,8 @@ export interface ElementInst {
 }
 
 /** A／B／C 為三相；P／N 為整流器直流輸出的 +／−、D 為計數器的 +12V（直流沒有相別，用假想相讓同一套「跨兩相就得電」的判斷也適用） */
-export type Phase = 'A' | 'B' | 'C' | 'P' | 'N' | 'D';
+export type Phase = 'A' | 'B' | 'C' | 'P' | 'N' | 'D'
+  | 'X';   // 儀表回路（比壓器、比流器二次側）帶電：只給視圖顯示用，不參與得電判斷
 
 export interface SimOptions { timerSec?: number; tickMs?: number; trace?: boolean }
 
@@ -34,9 +37,11 @@ export type DeviceWhat = 'actuate' | 'release' | 'timer-start' | 'timer-done' | 
   | 'level-on' | 'level-off'    // 液面控制器內部電驛動作／復歸
   | 'level2-on' | 'level2-off'  // 61F-G2 第二組電驛（異常水位）動作／復歸
   | 'count' | 'count-up' | 'count-reset'   // 計數器：計數加一（ms 欄放目前計數）、計到設定值、歸零
-  | 'ats-run' | 'ats-a' | 'ats-b';          // ATS：切換馬達開始轉、機構到常用側、到備用側
+  | 'ats-run' | 'ats-a' | 'ats-b'           // ATS：切換馬達開始轉、機構到常用側、到備用側
+  | 'pt-short' | 'ct-open';                 // 比壓器二次側短路、比流器二次側開路
 export type ActionKind = 'nfb' | 'press' | 'release' | 'trip' | 'reset'
   | 'switch'   // 切換式器具（COS 手動／自動、FS 有水／無水）
+  | 'select'   // 多段切換開關換檔（reason 為檔位名稱）
   | 'level';   // 水塔水位改變（reason 為百分比）
 /**
  * 模擬事件（trace 開啟才記錄）。同一個 wave 是同一波變化：
@@ -97,6 +102,24 @@ export class Simulator {
   private presets = new Map<string, number>();
   presetOf(d: DeviceInstance): number { return this.presets.get(d.id) ?? d.preset ?? 5; }
   setPreset(device: string, n: number): void { this.presets.set(device, Math.max(1, Math.min(99, Math.round(n)))); }
+  /** 模擬負載（第八題）：容量、功因、超前或滯後；通電測試中可以改 */
+  load: LoadSpec = { kva: 10, pf: .8, lead: false };
+  private meterCache: { sig: string; res: MeterResult } | null = null;
+  /** 儀表讀值（第八題）：依目前的接線、切換開關檔位、NFB 狀態用相量算出；狀態沒變就用上一次的結果 */
+  meters(): MeterResult {
+    let sig = `${this.wires.length}|${this.load.kva}|${this.load.pf}|${this.load.lead}|`;
+    for (const el of this.elements) if (el.def.kind !== 'coil' && el.def.kind !== 'lamp' && el.def.kind !== 'buzzer') sig += this.closed(el) ? '1' : '0';
+    const src = this.sources();
+    sig += '|' + src.map(s => s[0] + s[1]).join(',');
+    if (this.meterCache?.sig === sig && this.meterWires === this.wires) return this.meterCache.res;
+    const res = solveMeters(this.q, this.wires, this.elements, el => this.closed(el), src, this.load);
+    this.meterCache = { sig, res }; this.meterWires = this.wires;
+    return res;
+  }
+  private meterWires: Wire[] | null = null;
+  private readonly hasMeters: boolean;
+  /** 上一 tick 的儀表異常（動作解說用） */
+  private meterFault = { ptShort: false, ctOpen: false };
   /** 上一 tick 各端子的 root 與 root 上的相別（供視圖顯示帶電） */
   lastUF: UnionFind | null = null;
   lastPhases = new Map<string, Set<Phase>>();
@@ -122,17 +145,19 @@ export class Simulator {
     this.nfbIds = [...new Set((q.sources ?? []).flatMap(s => (s.nfb ? [s.nfb] : [])))];
     for (const d of q.devices) {
       // 浮球開關預設「給水源有水」（pressed＝浮起）
-      this.state.set(d.id, { actuated: false, timerMs: 0, timedOut: false, tripped: false, pressed: d.kind === 'FS', blown: false, latched: false, actuated2: false, count: 0, edge: false });
+      this.state.set(d.id, { actuated: false, timerMs: 0, timedOut: false, tripped: false, pressed: d.kind === 'FS', blown: false, latched: false, actuated2: false, count: 0, edge: false, pos: 0 });
       for (const el of defOf(d.kind).elements) {
         const name = el.kind === 'contact' ? el.name : (el.kind === 'coil' && el.name) || el.kind;
         this.elements.push({ key: `${d.id}.${name}`, device: d, def: el, t: [`${d.id}.${el.t[0]}`, `${d.id}.${el.t[1]}`] });
       }
     }
     for (const el of this.elements) this.byPair.set(el.t[0] < el.t[1] ? `${el.t[0]}|${el.t[1]}` : `${el.t[1]}|${el.t[0]}`, el);
+    this.hasMeters = q.devices.some(d => d.kind === 'PT' || d.kind === 'CT');
   }
 
   reset(): void {
-    for (const [id, s] of this.state) Object.assign(s, { actuated: false, timerMs: 0, timedOut: false, tripped: false, pressed: this.q.devices.find(d => d.id === id)?.kind === 'FS', blown: false, latched: false, actuated2: false, count: 0, edge: false });
+    for (const [id, s] of this.state) Object.assign(s, { actuated: false, timerMs: 0, timedOut: false, tripped: false, pressed: this.q.devices.find(d => d.id === id)?.kind === 'FS', blown: false, latched: false, actuated2: false, count: 0, edge: false, pos: 0 });
+    this.meterCache = null; this.meterFault = { ptShort: false, ctOpen: false };
     this.strokeAcc = 0; this.strokeDown = -1; this.door = 0; this.ats = 0;
     this.nfbs.clear(); this.nfbOn = false; this.shortCircuit = false; this.energized.clear(); this.elapsedMs = 0; this.level = 0;
     this.lastUF = null; this.lastPhases.clear();
@@ -200,6 +225,8 @@ export class Simulator {
     const inst = this.q.devices.find(d => d.id === device);
     // 切換式（COS 旋鈕、FS 浮球、水銀浮球開關用手抬起／放下）：點一下換一個狀態
     if (inst?.kind === 'COS' || inst?.kind === 'FS' || inst?.kind === 'BS' || inst?.kind === 'PH') { if (down) this.setSwitch(device, !s.pressed); return; }
+    // 多段切換開關（VS／AS）：點一下轉到下一檔
+    if (inst?.kind === 'VS' || inst?.kind === 'AS') { if (down) this.setSel(device, (s.pos + 1) % 4); return; }
     // 自鎖型（EMS）：按一下鎖住、再按一下解除；放開不動作
     if (inst?.latch) {
       if (down) this.userAction('press', device, !s.pressed, () => { s.pressed = !s.pressed; });
@@ -226,6 +253,15 @@ export class Simulator {
     const s = this.state.get(device); if (!s || s.pressed === on) return;
     const k = this.q.devices.find(d => d.id === device)?.kind;
     this.userAction('switch', device, on, () => { s.pressed = on; if (k === 'COS') this.transit.add(device); });
+  }
+  /** 多段切換開關（VS／AS）轉到第 pos 檔（0＝OFF） */
+  setSel(device: string, pos: number): void {
+    const s = this.state.get(device); if (!s) return;
+    const p = Math.max(0, Math.min(3, Math.round(pos)));
+    if (s.pos === p) return;
+    const k = this.q.devices.find(d => d.id === device)?.kind;
+    const names = k === 'VS' ? ['OFF', 'RS', 'ST', 'TR'] : ['OFF', 'R', 'S', 'T'];
+    this.userAction('select', device, p > 0, () => { s.pos = p; }, names[p]);
   }
   /** 水塔水位 0～1（自成一波：電極接點可能翻轉） */
   setLevel(v: number): void {
@@ -270,6 +306,7 @@ export class Simulator {
       case 'bs': act = s.pressed; break;
       case 'atsA': act = this.ats === 0; break;
       case 'atsB': act = this.ats === 1; break;
+      case 'sel': act = !!d.pos?.includes(s.pos); break;
     }
     return d.type === 'a' ? act : !act;
   }
@@ -326,9 +363,16 @@ export class Simulator {
     // 短路：同一節點出現兩相 → 保險絲燒斷
     let short = false;
     for (const set of phases.values()) if (set.size > 1) short = true;
+    // 儀表回路（第八題）：比壓器二次側被短路也算短路——一次側的保險絲燒斷
+    let fault = { ptShort: false, ctOpen: false };
+    if (this.hasMeters) {
+      const m = this.meters();
+      fault = { ptShort: m.ptShort.length > 0, ctOpen: m.ctOpen.length > 0 };
+      if (fault.ptShort) short = true;
+    }
     if (short) {
       this.shortCircuit = true;
-      for (const d of this.q.devices) if (d.kind === 'DF') this.state.get(d.id)!.blown = true;
+      for (const d of this.q.devices) if (d.kind === 'DF' || d.kind === 'DFL') this.state.get(d.id)!.blown = true;
     }
 
     const energized = new Set<string>();
@@ -374,7 +418,7 @@ export class Simulator {
         else if (rst && !set) s.latched = false;
         s.actuated = s.latched;
       }
-      if (d.kind === 'RY' || d.kind === 'RY3' || d.kind === 'ATS') s.actuated = coilOn;
+      if (d.kind === 'RY' || d.kind === 'RY3' || d.kind === 'ATS' || d.kind === 'PT') s.actuated = coilOn;
       // 光電開關：有電而且光被遮住（pressed＝有人）才動作
       if (d.kind === 'PH') s.actuated = coilOn && s.pressed;
       // 棘輪電驛：線圈由無電變有電的那一刻翻轉一次
@@ -396,6 +440,12 @@ export class Simulator {
     }
 
     this.atsTick(dt);
+    if (tr && this.hasMeters) {
+      const m = this.meters();
+      if (fault.ptShort && !this.meterFault.ptShort) for (const id of m.ptShort) this.emit({ kind: 'device', wave, t: this.elapsedMs, dev: id, what: 'pt-short' });
+      if (fault.ctOpen && !this.meterFault.ctOpen) for (const id of m.ctOpen) this.emit({ kind: 'device', wave, t: this.elapsedMs, dev: id, what: 'ct-open' });
+    }
+    this.meterFault = fault;
     // 切換開關轉到位：另一邊接點這時才接上（下一個 tick 生效）
     if (this.transit.size) { this.transit.clear(); this.dirty = true; }
     if (tr) this.traceTick(wave, prevEnergized, prev!, wasShort, before, doLive);
@@ -462,7 +512,8 @@ export class Simulator {
       if (d.kind === 'ATS' && s.actuated && !p.actuated) ev('ats-run');
       if ((d.kind === 'LC' || d.kind === 'LC2') && s.actuated !== p.actuated) ev(s.actuated ? 'level-on' : 'level-off');
       if (d.kind === 'LC2' && s.actuated2 !== p.actuated2) ev(s.actuated2 ? 'level2-on' : 'level2-off');
-      if (d.kind === 'DF' && s.blown && !p.blown) ev('blown');
+      if ((d.kind === 'DF' || d.kind === 'DFL') && s.blown && !p.blown) ev('blown');
+      if (d.kind === 'PT' && s.actuated !== p.actuated) ev(s.actuated ? 'actuate' : 'release');
     }
     this.diffContacts(before, wave);
     if (doLive) this.diffLive(wave);
@@ -542,6 +593,7 @@ export class Simulator {
       if (d.kind === 'COS' || d.kind === 'FS' || d.kind === 'BS') out[d.id] = s.pressed;
       if (d.kind === 'LC2') { out[d.id] = s.actuated; out[`${d.id}.U2`] = s.actuated2; }
       if (d.kind === 'ATS') { out[d.id] = s.actuated; out[`${d.id}.A`] = this.ats === 0; out[`${d.id}.B`] = this.ats === 1; }
+      if (d.kind === 'PT') out[d.id] = s.actuated;
       if (d.kind === 'PL') out[d.id] = this.energized.has(`${d.id}.lamp`);
       if (d.kind === 'BZ') out[d.id] = this.energized.has(`${d.id}.buzzer`);
     }
@@ -552,6 +604,7 @@ export class Simulator {
   terminalPhase(tid: string): Phase | null {
     if (!this.lastUF) return null;
     const set = this.lastPhases.get(this.lastUF.find(tid));
-    return set && set.size === 1 ? [...set][0] : null;
+    if (set) return set.size === 1 ? [...set][0] : null;
+    return this.hasMeters && this.meters().live(tid) ? 'X' : null;
   }
 }

@@ -41,7 +41,7 @@ export class Explainer {
         <button class="btn small" data-a="replay">重播上一段</button>
         <button class="btn small" data-a="clear">清除</button>
       </div>
-      <div class="hint explain-hint">勾選後每一波動作會放慢並逐步說明因果：接點閉合／打開 → 線圈得電 → 接點動作 → 燈亮。點時間軸任一筆可從那裡重播。</div>
+      <div class="hint explain-hint">${q.scene?.kind === 'meter' ? '勾選後每一波動作會放慢並逐步說明因果：NFB 投入 → 比壓器激磁 → 切換開關換檔 → 各電表的指示。' : '勾選後每一波動作會放慢並逐步說明因果：接點閉合／打開 → 線圈得電 → 接點動作 → 燈亮。'}點時間軸任一筆可從那裡重播。</div>
       <ol class="explain-log"></ol>`;
     this.el = el;
     this.logEl = el.querySelector('ol')!;

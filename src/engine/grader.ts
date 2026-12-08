@@ -1,5 +1,5 @@
 import type { QuestionDef, Scenario, Wire } from '../model/types';
-import { defOf, groundOk } from '../library';
+import { defOf, groundOk, LEAD_TB, DOOR_TB } from '../library';
 import { teacherWiresOf } from '../model/questions/common';
 import { Simulator } from './simulator';
 import { UnionFind } from './netlist';
@@ -27,16 +27,36 @@ export function runScenario(q: QuestionDef, wires: Wire[], sc: Scenario, timerSe
       case 'trip': sim.trip(st.device, st.on); break;
       case 'set': sim.setSwitch(st.device, st.on); break;
       case 'level': sim.setLevel(st.value); break;
+      case 'sel': sim.setSel(st.device, st.pos); break;
       case 'expect': {
         const snap = sim.snapshot();
-        const bad = Object.entries(st.state).filter(([k, v]) => (snap[k] ?? false) !== v);
-        if (bad.length) failures.push(`${st.note}；實際：${bad.map(([k]) => `${k}=${snap[k] ? 'ON' : 'OFF'}`).join(', ')}`);
+        const bad = Object.entries(st.state).filter(([k, v]) => (snap[k] ?? false) !== v).map(([k]) => `${k}=${snap[k] ? 'ON' : 'OFF'}`);
+        if (st.meters) {
+          const m = sim.meters();
+          for (const [k, [lo, hi]] of Object.entries(st.meters)) {
+            const v = m.values[k] ?? 0;
+            if (v < lo || v > hi) bad.push(`${k}=${meterText(q, k, v)}`);
+          }
+          if (m.ctOpen.length) bad.push(`${m.ctOpen.join('、')} 二次側開路`);
+        }
+        if (bad.length) failures.push(`${st.note}；實際：${bad.join(', ')}`);
         break;
       }
     }
     if (sim.shortCircuit) { failures.push('發生短路，D-F 燒斷'); break; }
   }
   return { name: sc.name, pass: failures.length === 0, failures, short: sim.shortCircuit };
+}
+
+/** 儀表讀值的文字（評審訊息、劇本說明共用） */
+export function meterText(q: QuestionDef, id: string, v: number): string {
+  const k = q.devices.find(d => d.id === id)?.kind;
+  if (k === 'VM') return `${v.toFixed(0)} V`;
+  if (k === 'AM') return `${v.toFixed(1)} A`;
+  if (k === 'WH') return Math.abs(v) < .05 ? '不轉' : `${v < 0 ? '逆轉 ' : ''}${Math.abs(v).toFixed(1)} kW`;
+  if (k === 'VARH') return Math.abs(v) < .05 ? '不轉' : `${v < 0 ? '逆轉 ' : ''}${Math.abs(v).toFixed(1)} kvar`;
+  if (k === 'PFM') return v === 0 ? '無指示' : `${v < 0 ? '超前' : '滯後'} ${Math.abs(v).toFixed(2)}`;
+  return v.toFixed(2);
 }
 
 /** 結構檢查（對應評審表可自動判定的項目） */
@@ -86,6 +106,10 @@ export function structuralChecks(q: QuestionDef, wires: Wire[]): { major: Findin
         if (!defOf(gbar.kind).terminals.some(g => uf.same(tid, `${gbar.id}.${g.id}`))) major.push({ code: 'M11', text: `${d.label ?? d.id} 的 ${t.id} 未施行接地（須接至 G 端子板）`, terminals: [tid] });
       }
     }
+    // 題目指定要接地的點（第八題：比壓器、比流器的二次側）
+    for (const m of q.mustGround ?? []) {
+      if (!defOf(gbar.kind).terminals.some(g => uf.same(m.t, `${gbar.id}.${g.id}`))) major.push({ code: 'M11', text: `${m.text}未接地（須接至 G 端子板）`, terminals: [m.t] });
+    }
   }
   // 端子容量
   for (const [t, n] of used) if (n > 2) minor.push({ code: 'C2', text: `端子 ${t} 接了 ${n} 條線（最多 2 條）`, terminals: [t] });
@@ -114,7 +138,8 @@ function termClass(q: QuestionDef, tid: string): string | null {
   const def = defOf(inst.kind);
   const td = def.terminals.find(x => x.id === t);
   if (!td) return null;
-  if (inst.kind === 'TB16' || inst.kind === 'TBM4' || inst.kind === 'TBM3' || inst.kind === 'TB8' || inst.kind === 'TB12' || inst.kind === 'TBL') return null; // 端子台是透明的
+  if (DOOR_TB.has(inst.kind) || LEAD_TB.has(inst.kind) || inst.kind === 'TBL') return null; // 端子台是透明的
+  if (inst.kind === 'VM' || inst.kind === 'AM' || inst.kind === 'DFL') return `${d}:x`;   // 兩端無極性
   if (inst.kind === 'GBAR' || inst.kind === 'EBAR') return `${d}:gnd`;   // 同一塊銅排，接哪顆螺絲都一樣
   if (inst.kind === 'MC' || inst.kind === 'MCP') return `${d}:${td.role}`;         // a/b/coil（與可接線的主接點），左右上下可互換
   if (inst.kind === 'CNT' && (t === 'AC1' || t === 'AC2')) return `${d}:pwr`;

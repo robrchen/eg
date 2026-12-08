@@ -144,8 +144,15 @@ export function groupStages(events: SimEvent[], q: QuestionDef, roles: Roles, wi
       const why = action.reason ? `（${action.reason}）` : '';
       const inst = q.devices.find(d => d.id === action.dev);
       const what = inst?.desc ?? '';   // 第七題：NFB1＝常用電源、NFB2＝備用電源
-      const text = action.action === 'nfb' && q.sources ? (action.on ? `投入 ${n}${why}：${what || '這一路電源'}送電` : `切離 ${n}${why}：${what || '這一路電源'}停電`)
-        : action.action === 'nfb' ? (action.on ? `投入 NFB${why}：R、S、T 三相送電` : `切離 NFB${why}：控制電源中斷`)
+      const multiNfb = new Set((q.sources ?? []).flatMap(x => (x.nfb ? [x.nfb] : []))).size > 1;
+      const text = action.action === 'nfb' && multiNfb ? (action.on ? `投入 ${n}${why}：${what || '這一路電源'}送電` : `切離 ${n}${why}：${what || '這一路電源'}停電`)
+        : action.action === 'nfb' ? (action.on ? `投入 NFB${why}：R、S、T 三相送電` : `切離 NFB${why}：${q.scene?.kind === 'meter' ? '主線路與比壓器一次側停電' : '控制電源中斷'}`)
+        : action.action === 'select' && q.scene?.kind === 'meter' ? `${n} 切到 ${action.reason ?? ''}：` + (
+          inst?.kind === 'AS' ? (action.reason === 'OFF' ? '安培計不接入，比流器二次側由切換開關短接'
+            : action.reason === 'S' ? '安培計改量 S 相電流（兩個比流器二次電流的合成）'
+              : `安培計改量 ${action.reason} 相電流，另一個比流器的二次側仍由切換開關短接`)
+            : action.reason === 'OFF' ? '伏特計不接電壓' : `伏特計改量 ${(action.reason ?? '').split('').join('-')} 線電壓`)
+        : action.action === 'select' ? `${n} 切到 ${action.reason ?? ''}${ph ? `：${ph}` : inst?.kind === 'AS' ? '' : '：接點全部打開'}`
         : action.action === 'level' ? `${q.scene?.kind === 'sump' ? '污水池' : '水塔'}水位${action.on ? '上升' : '下降'}到 ${action.reason ?? ''}${ph ? `：${ph}` : ''}`
         : action.action === 'switch' ? (inst?.kind === 'COS' ? `${n} 切到${action.on ? '自動 A' : '手動 M'}`
           : inst?.kind === 'BS' ? `${n} 浮球${action.on ? '抬起（仰角向上）' : '放下（仰角向下）'}`
@@ -286,8 +293,16 @@ function describe(d: DeviceInstance, cs: ContactEv[], ps: PowerEv[], ds: DeviceE
     case 'ELEC':
       if (cs.length) return line(`電極棒：${cs.map(c => `${c.name.replace(' 碰水', '')}${c.closed ? ' 碰到水' : ' 離開水面'}`).join('、')}`);
       break;
-    case 'DF':
+    case 'DF': case 'DFL':
       if (has('blown')) return line(`${n} 燒斷`);
+      break;
+    case 'PT':
+      if (has('pt-short')) return line(`${n} 二次側被短路：電流過大，一次側的 D-F 燒斷`);
+      if (has('actuate')) return line(`${n} 一次側跨接兩相 220V → 激磁，二次側感應出 110V`, 'on');
+      if (has('release')) return line(`${n} 一次側失電，二次側沒有電壓`, 'off');
+      break;
+    case 'CT':
+      if (has('ct-open')) return line(`${n} 二次側開路：一次側有負載電流卻沒有回路，二次側會感應出危險高壓（實務上絕對不可開路）`);
       break;
   }
   return line(ph ? `${n}：${ph}` : n);

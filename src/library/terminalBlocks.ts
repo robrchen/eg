@@ -104,3 +104,71 @@ export const TB4W: DeviceDef = {
   elements: [{ kind: 'coil', t: ['U', 'W'], name: 'brake' }],
   card: { w: 100, h: 40, pos: { U: [14, 20], V: [38, 20], W: [62, 20], G: [86, 20] } },
 };
+
+/** 6P 引接端子台（第八題操作面板 TB9／TB10／TB12：切換開關與儀表的引線；其餘同 TBM4） */
+export const TBM6: DeviceDef = {
+  kind: 'TBM6', w: 74, h: 22,
+  terminals: Array.from({ length: 6 }, (_, i) => T(String(i + 1), 'tb', 7 + i * 12, 16, undefined, '')),
+  elements: [],
+  card: { w: 100, h: 40, pos: Object.fromEntries(Array.from({ length: 6 }, (_, i) => [String(i + 1), [10 + i * 16, 20]])) },
+};
+
+/** 20P 引接端子台（第八題 TB5：瓦時計、乏時計的引線；TB7：D-F 與比壓器的引線） */
+export const TB20: DeviceDef = {
+  kind: 'TB20', w: 242, h: 22,
+  terminals: Array.from({ length: 20 }, (_, i) => T(String(i + 1), 'tb', 7 + i * 12, 16, undefined, '')),
+  elements: [],
+  card: { w: 242, h: 40, pos: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [String(i + 1), [7 + i * 12, 20]])) },
+};
+
+/** 直立引接端子台的腳距與第一格 y */
+export const TBV_PITCH = 14;
+export const TBV_Y0 = 9;
+/**
+ * 10P 直立引接端子台（第八題 TB6：NFB 負載側 R S T、比流器二次側與外殼接地的引線）：
+ * 左欄壓考場的引接線（僅顯示）、右欄朝線槽給考生。端子座標取右欄。
+ */
+export const TB10V: DeviceDef = {
+  kind: 'TB10V', w: 22, h: TBV_Y0 * 2 + TBV_PITCH * 9,
+  terminals: Array.from({ length: 10 }, (_, i) => T(String(i + 1), 'tb', 16, TBV_Y0 + i * TBV_PITCH, undefined, '')),
+  elements: [],
+  card: { w: 60, h: 160, pos: Object.fromEntries(Array.from({ length: 10 }, (_, i) => [String(i + 1), [30, 12 + i * 15]])) },
+};
+
+/** 10P 過門線端子台（第八題 TB3／TB4；其餘同 TB16） */
+export const TB10D: DeviceDef = {
+  kind: 'TB10D', w: 40, h: 14 * 2 + 25 * 9,
+  terminals: Array.from({ length: 10 }, (_, i) => T(String(i + 1), 'tb', 10, 14 + i * 25)),
+  elements: [],
+};
+
+/**
+ * 3P 主電路端子台，由考生配線（第八題 TB1：電源 → TB11 → NFB → TB1 都已配妥，主線路 8mm² 從這裡的下排接出去）。
+ * 端子座標取下排；上排壓 NFB 負載側引過來的線（僅顯示，由外觀層畫）。
+ */
+export const TB3P: DeviceDef = {
+  kind: 'TB3P', w: 92, h: 46,
+  terminals: [
+    { ...T('A', 'mainw', 22, 33, 'NFB 負載側', 'R'), phase: 'R' },
+    { ...T('B', 'mainw', 46, 33, 'NFB 負載側', 'S'), phase: 'S' },
+    { ...T('C', 'mainw', 70, 33, 'NFB 負載側', 'T'), phase: 'T' },
+  ],
+  elements: [],
+  card: { w: 100, h: 40, pos: { A: [22, 20], B: [50, 20], C: [78, 20] } },
+};
+
+/**
+ * 負載端子台 A B C G（第八題 TB2）：下排已引到模擬負載（10kVA，三相平衡），上排由考生接主線路；
+ * G 為負載外殼接地，本題要由考生接到 G 端子板。負載本身由 engine/metering.ts 模擬。
+ */
+export const TBLD: DeviceDef = {
+  kind: 'TBLD', w: 100, h: 40,
+  terminals: [
+    { ...T('A', 'mainw', 14, 10, '負載 A 相', 'A'), phase: 'R' },
+    { ...T('B', 'mainw', 38, 10, '負載 B 相', 'B'), phase: 'S' },
+    { ...T('C', 'mainw', 62, 10, '負載 C 相', 'C'), phase: 'T' },
+    T('G', 'ground', 86, 10, '負載外殼接地'),
+  ],
+  elements: [],
+  card: { w: 100, h: 40, pos: { A: [14, 20], B: [38, 20], C: [62, 20], G: [86, 20] } },
+};

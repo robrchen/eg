@@ -13,11 +13,13 @@ import { drawRelay8 } from './relay8';
 import { drawLC, drawLC2, drawElectrode, drawFloat } from './levelCtrl';
 import { drawTrRec, drawCounter, drawLS, drawPhoto } from './press';
 import { drawAts, drawTBL } from './ats';
+import { drawPT, drawCT, drawWH, drawPanelMeter, drawSelector, drawFuseLead, drawTBMV, drawTB3P, drawTBLoad } from './meters';
 
 export type { ArtCtx, ArtFn } from './types';
 export { buildDefs } from './defs';
 export { TB_TOP, TB2_LOW } from './terminalBlocks';
 export { dimLamp } from './operator';
+export { NEEDLE, SEL_ANGLE } from './meters';
 
 /** 器具外觀（照片級）註冊表：每種器具一個繪製函式 */
 const ART: Record<DeviceKind, ArtFn> = {
@@ -36,6 +38,9 @@ const ART: Record<DeviceKind, ArtFn> = {
   MCP: drawMC, TRREC: drawTrRec, CNT: drawCounter, LS: drawLS, TB4W: drawTB2,
   TRI: drawTimer, RY3: drawRelay11, PH: drawPhoto, NFB2: drawNfb,
   ATS: drawAts, TBL: drawTBL, TRN: drawTimer,
+  PT: drawPT, CT: drawCT, WH: drawWH, VARH: drawWH, PFM: drawPanelMeter, VM: drawPanelMeter, AM: drawPanelMeter,
+  VS: drawSelector, AS: drawSelector, DFL: drawFuseLead,
+  TB3P: drawTB3P, TBLD: drawTBLoad, TBM6: drawTBM, TB20: drawTBM, TB10V: drawTBMV, TB10D: drawTB16,
 };
 
 /** 沒有專屬外觀的器具：一塊有名字的板子 */

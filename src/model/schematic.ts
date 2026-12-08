@@ -16,7 +16,31 @@ export type SymKind = 'no' | 'nc' | 'pb-no' | 'pb-nc' | 'td-no' | 'td-nc' | 'coi
   | 'lv-no' | 'lv-nc'   // 液面控制器 61F-G 輸出接點（Tc-Ta／Tc-Tb）
   | 'electrode'         // 電極棒 [E3, E2, E1]（三支腳在上，棒子向下插入水中）
   // 主電路
-  | 'main-no' | 'heater' | 'breaker' | 'term' | 'motor' | 'motor3';
+  | 'main-no' | 'heater' | 'breaker' | 'term' | 'motor' | 'motor3'
+  // 儀表回路（第八題）
+  | 'meter'             // 伏特計／安培計（圓框，兩腳）
+  | 'pt'                // 比壓器 [U, V, u, v]：一次側在左、二次側在右
+  | 'ct'                // 比流器 [K, L, k, ℓ]：主線路直穿（K 上 L 下），二次側在右
+  | 'wh'                // 瓦時計／乏時計 [P1, P2, P3, 1S, 1L, 3S, 3L]：電壓端子在上、電流端子在下
+  | 'pfm'               // 功因計 [P2, P3, 1S, 1L]
+  | 'vs'                // 伏特計切換開關 [R, S, T, V1, V2]
+  | 'as';               // 安培計切換開關 [R, T, A1, A2]
+
+/** 多腳位符號裡含哪幾個元件（腳位索引成對）：驗證「符號對到真的元件」與「用到的元件都畫了」用 */
+export const MULTI: Partial<Record<SymKind, [number, number][]>> = {
+  pt: [[0, 1], [2, 3]], ct: [[0, 1], [2, 3]],
+  wh: [[0, 1], [2, 1], [3, 4], [5, 6]], pfm: [[0, 1], [2, 3]],
+  vs: [[0, 3], [1, 4], [1, 3], [2, 4], [2, 3], [0, 4]], as: [[0, 2], [1, 2], [0, 3], [1, 3]],
+};
+/** 多腳位符號的腳位（相對符號中心），順序同 t */
+const MULTI_PINS: Partial<Record<SymKind, [number, number][]>> = {
+  pt: [[-20, -25], [-20, 25], [20, -25], [20, 25]],
+  ct: [[0, -30], [0, 30], [30, -15], [30, 15]],
+  wh: [[-40, -60], [0, -60], [40, -60], [-60, 60], [-20, 60], [20, 60], [60, 60]],
+  pfm: [[-20, -60], [20, -60], [-20, 60], [20, 60]],
+  vs: [[-30, -60], [-30, 0], [-30, 60], [30, -60], [30, 60]],
+  as: [[-30, -40], [-30, 40], [30, -40], [30, 40]],
+};
 
 export interface SchSym {
   id: string;
@@ -39,14 +63,19 @@ export interface SchDiagram {
   syms: SchSym[];
   /** 連線（折線），座標與符號腳位同一座標系 */
   wires: [number, number][][];
-  /** 主電路（考場已配妥）：同樣是符號＋連線，另有純裝飾的 SVG（外框、機械連動線、接地符號） */
-  main?: { syms: SchSym[]; wires: [number, number][][]; deco: string };
+  /**
+   * 主電路（考場已配妥）：同樣是符號＋連線，另有純裝飾的 SVG（外框、機械連動線、接地符號）。
+   * sep：與考生配線部分之間的分隔線 x（預設 370；null＝不畫）；title：考生配線部分的標題（預設「控制電路（考生配線）」）與位置
+   */
+  main?: { syms: SchSym[]; wires: [number, number][][]; deco: string; sep?: number | null; title?: { text: string; x: number; y: number } };
 }
 
 export const PIN = 20;   // 直立符號腳位離中心的距離
 
 /** 符號各腳位的座標，順序同 t */
 export function pinPos(s: SchSym): Pt[] {
+  const multi = MULTI_PINS[s.kind];
+  if (multi) return multi.map(([dx, dy]) => ({ x: s.x + dx, y: s.y + dy }));
   switch (s.kind) {
     case 'fuse': case 'ems': return [{ x: s.x - PIN, y: s.y }, { x: s.x + PIN, y: s.y }];
     case 'co': return s.flip

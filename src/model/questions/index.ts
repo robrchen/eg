@@ -6,9 +6,10 @@ import { Q2_4 } from './q2-4';
 import { Q2_5 } from './q2-5';
 import { Q2_6 } from './q2-6';
 import { Q2_7 } from './q2-7';
+import { Q2_8 } from './q2-8';
 
 /** 可練習的題目（第二站） */
-export const QUESTIONS: QuestionDef[] = [Q2_1, Q2_2, Q2_3, Q2_4, Q2_5, Q2_6, Q2_7];
+export const QUESTIONS: QuestionDef[] = [Q2_1, Q2_2, Q2_3, Q2_4, Q2_5, Q2_6, Q2_7, Q2_8];
 const KEY = 'yishipei:question';
 
 /** 目前題目：網址 ?q=q2-2 優先，其次上次選的，預設第一題 */

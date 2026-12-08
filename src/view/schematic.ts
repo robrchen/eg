@@ -6,7 +6,7 @@
  *  - 滑到面板上的器具 → 圖上它的符號亮框；滑到端子 → 圖上這個端子所在的那條線（節點）亮起
  *  - 步驟引導：下一條線在圖上是哪一段（整個節點）紅色脈動，兩端的接點符號標紅，底部顯示步驟說明
  */
-import { connectivity, pinPos, type SchDiagram, type SchSym } from '../model/schematic';
+import { connectivity, pinPos, MULTI, type SchDiagram, type SchSym, type SymKind } from '../model/schematic';
 import type { Progress } from '../model/schemProgress';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -42,6 +42,25 @@ const el = (tag: string, attrs: Record<string, string | number> = {}, cls?: stri
   if (cls) e.setAttribute('class', cls);
   return e;
 };
+
+/** 多腳位符號（電表、比壓器、比流器、切換開關）的外框：[x, y, w, h]，也是滑鼠感應範圍 */
+const BOX: Partial<Record<SymKind, [number, number, number, number]>> = {
+  pt: [-24, -36, 48, 66], ct: [-30, -34, 66, 68],
+  wh: [-72, -44, 144, 88], pfm: [-36, -44, 72, 88], vs: [-18, -72, 36, 144], as: [-18, -52, 36, 104],
+};
+/** 盒狀符號：外框＋各腳位的引線與端子名（腳位在框外 12～16px） */
+function boxSym(s: SchSym, names: string[], title: string): string {
+  const [x, y, w, h] = BOX[s.kind]!;
+  const pins = pinPos({ ...s, x: 0, y: 0 });
+  let lead = '', txt = '';
+  pins.forEach((p, i) => {
+    if (p.y < y) { lead += `M${p.x},${p.y}V${y} `; txt += `<text x="${p.x}" y="${y + 12}" class="sn" text-anchor="middle">${names[i]}</text>`; }
+    else if (p.y > y + h) { lead += `M${p.x},${p.y}V${y + h} `; txt += `<text x="${p.x}" y="${y + h - 5}" class="sn" text-anchor="middle">${names[i]}</text>`; }
+    else if (p.x < x) { lead += `M${p.x},${p.y}H${x} `; txt += `<text x="${x + 3}" y="${p.y + 3}" class="sn">${names[i]}</text>`; }
+    else { lead += `M${p.x},${p.y}H${x + w} `; txt += `<text x="${x + w - 3}" y="${p.y + 3}" class="sn" text-anchor="end">${names[i]}</text>`; }
+  });
+  return `<path d="${lead}" class="sw"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" class="coil"/>${txt}${title}`;
+}
 
 /** 各種符號的圖形（以符號中心為原點；直立符號腳位在 y = ±20） */
 export function symbolSvg(s: SchSym, color?: string): string {
@@ -103,6 +122,27 @@ export function symbolSvg(s: SchSym, color?: string): string {
     case 'breaker': return `<circle cy="-17.5" r="2.5" class="open"/><circle cy="17.5" r="2.5" class="open"/><path d="M0,-20V-20 M1,-15 C14,-9 14,9 1,15" class="sw"/>${s.label ? `<text x="16" y="4" class="sl">${s.label}</text>` : ''}`;
     case 'term': return `<circle r="3" class="open"/><text x="6" y="-3" class="sn ph-${s.label}">${s.label ?? ''}</text>`;
     case 'motor': return `<circle r="22" class="coil"/><text y="5" class="ci" style="font-size:14px">${s.label ?? 'M'}</text>`;
+    // 伏特計／安培計
+    case 'meter': return `${lead(14)}<circle r="14" class="coil"/><text y="5" class="ci" style="font-size:13px">${name}</text>`;
+    // 比壓器：一次側繞組在左、二次側在右，黑點是極性（U、u 同極性）
+    case 'pt': {
+      const wind = (x: number, sweep: number) => `M${x},-25` + ` a5,6.25 0 0 ${sweep} 0,12.5`.repeat(4);
+      return `<path d="M-20,-25H-16 M-20,25H-16 M20,-25H16 M20,25H16 ${wind(-16, 1)} ${wind(16, 0)}" class="sw"/>`
+        + `<circle cx="-11" cy="-31" r="1.8" class="tri"/><circle cx="11" cy="-31" r="1.8" class="tri"/>`
+        + `<text y="4" class="sl" text-anchor="middle" style="font-size:10px">${name}</text>`;
+    }
+    // 比流器：主線路直穿（K 上 L 下），二次側繞組在右（k、ℓ）
+    case 'ct': {
+      const wind = 'M12,-15' + ' a5,5 0 0 0 0,10'.repeat(3);
+      return `<path d="M0,-30V30 M30,-15H12 M30,15H12 ${wind}" class="sw"/>`
+        + `<text x="-5" y="-19" class="sn" text-anchor="end">K</text><text x="-5" y="27" class="sn" text-anchor="end">L</text>`
+        + `<text x="22" y="-19" class="sn">k</text><text x="22" y="27" class="sn">ℓ</text>`
+        + `<text x="-9" y="4" class="sl" text-anchor="end">${name}</text>`;
+    }
+    case 'wh': return boxSym(s, ['P1', 'P2', 'P3', '1S', '1L', '3S', '3L'], `<text y="2" class="ci" style="font-size:15px">${name}</text>${s.note ? `<text y="16" class="sn" text-anchor="middle">${s.note}</text>` : ''}`);
+    case 'pfm': return boxSym(s, ['P2', 'P3', '1S', '1L'], `<text y="2" class="ci" style="font-size:15px">${name}</text>${s.note ? `<text y="16" class="sn" text-anchor="middle">${s.note}</text>` : ''}`);
+    case 'vs': return boxSym(s, ['R', 'S', 'T', 'V1', 'V2'], `<text y="-26" class="ci" style="font-size:12px">${name}</text>`);
+    case 'as': return boxSym(s, ['R', 'T', 'A1', 'A2'], `<text y="4" class="ci" style="font-size:12px">${name}</text>`);
   }
 }
 
@@ -164,8 +204,10 @@ export class SchematicWindow {
       const g = el('g', {}, 'sch-decopart');
       g.innerHTML = d.main.deco;
       this.world.appendChild(g);
-      this.world.appendChild(el('line', { x1: 370, y1: 20, x2: 370, y2: d.h - 20 }, 'sch-sep'));
-      const t = el('text', { x: 800, y: 28 }, 'sch-title'); t.textContent = '控制電路（考生配線）'; this.world.appendChild(t);
+      const sep = d.main.sep === undefined ? 370 : d.main.sep;
+      if (sep !== null) this.world.appendChild(el('line', { x1: sep, y1: 20, x2: sep, y2: d.h - 20 }, 'sch-sep'));
+      const ti = d.main.title ?? { text: '控制電路（考生配線）', x: 800, y: 28 };
+      const t = el('text', { x: ti.x, y: ti.y }, 'sch-title'); t.textContent = ti.text; this.world.appendChild(t);
       this.buildPart(d.main.syms, d.main.wires, 'm', 'main');
     }
     this.buildPart(d.syms, d.wires, '', 'ctl');
@@ -206,7 +248,9 @@ export class SchematicWindow {
     for (const s of syms) {
       const g = el('g', { transform: `translate(${s.x},${s.y})`, 'data-sym': s.id }, `sym ${cls}`) as SVGGElement;
       g.innerHTML = symbolSvg(s, this.opts.color(s.dev));
-      const hit = s.kind === 'ems' ? el('rect', { x: -22, y: -24, width: 44, height: 32 }, 'sym-hit')
+      const box = BOX[s.kind];
+      const hit = box ? el('rect', { x: box[0] - 2, y: box[1] - 2, width: box[2] + 4, height: box[3] + 4 }, 'sym-hit')
+        : s.kind === 'ems' ? el('rect', { x: -22, y: -24, width: 44, height: 32 }, 'sym-hit')
         : s.kind === 'motor' || s.kind === 'motor3' ? el('circle', { r: 26 }, 'sym-hit')
         : s.kind === 'term' ? el('rect', { x: -8, y: -10, width: 22, height: 18 }, 'sym-hit')
         : el('rect', { x: -22, y: -24, width: s.kind === 'fuse' ? 44 : 56, height: 48 }, 'sym-hit');
@@ -214,7 +258,7 @@ export class SchematicWindow {
       g.addEventListener('pointerenter', () => { this.ev.hoverSym(s); this.setHover({ syms: [s] }); });
       g.addEventListener('pointerleave', () => { this.ev.hoverSym(null); this.setHover({}); });
       g.addEventListener('click', () => { if (!this.moved) this.ev.clickSym(s.dev); });
-      if (ctl && s.kind !== 'src' && s.kind !== 'term') {
+      if (ctl && s.kind !== 'src' && s.kind !== 'term' && !box) {
         // 改認標記：考生用了等效的另一組接點時，標出實際接的是哪一組
         const b = el('text', { x: s.left ? -14 : 14, y: 32, 'text-anchor': s.left ? 'end' : 'start' }, 'sch-rebind') as SVGTextElement;
         g.appendChild(b); this.badgeEls.set(s.id, b);
@@ -287,7 +331,7 @@ export class SchematicWindow {
     if (l && this.isOpen) this.paintLive();
   }
   private clearLive(): void {
-    for (const w of this.wireEls) w.e.classList.remove('lv-A', 'lv-B', 'lv-C', 'lv-P', 'lv-N', 'lv-D', 'lv-half', 'lv-dead');
+    for (const w of this.wireEls) w.e.classList.remove('lv-A', 'lv-B', 'lv-C', 'lv-P', 'lv-N', 'lv-D', 'lv-X', 'lv-half', 'lv-dead');
     for (const { g } of this.symEls) g.classList.remove('lv-closed', 'lv-on', 'lv-a', 'lv-open');
   }
   private paintLive(): void {
@@ -299,12 +343,13 @@ export class SchematicWindow {
       const ps = phases.get(w.net) ?? [];
       const on = [...new Set(ps.filter((x): x is string => !!x))];
       const ph = on.length === 1 ? on[0] : null;
-      for (const k of ['A', 'B', 'C', 'P', 'N', 'D']) w.e.classList.toggle('lv-' + k, ph === k);
+      for (const k of ['A', 'B', 'C', 'P', 'N', 'D', 'X']) w.e.classList.toggle('lv-' + k, ph === k);
       w.e.classList.toggle('lv-half', !!ph && ps.some(x => !x));
       w.e.classList.toggle('lv-dead', !ph);
     }
     for (const { s, g } of this.symEls) {
       if (!this.badgeEls.has(s.id)) continue;   // 只處理控制電路的元件符號
+      if (MULTI[s.kind]) continue;   // 電表、比壓器、切換開關：一個符號含好幾個元件，不標單一狀態
       const t = s.t.map(x => this.bound(x));
       if (s.kind === 'co') {
         // 1c：t = [c, b, a]

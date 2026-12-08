@@ -169,6 +169,9 @@ button { font-family: inherit; }
 .term .screw-slot { fill: none; stroke: #4a4f57; stroke-width: .75; stroke-linecap: round; pointer-events: none; }
 
 .wire { fill: none; stroke: var(--wire); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; transition: stroke .12s, stroke-width .12s; }
+/* 第八題：電壓回路 2mm² 紅、電流回路 2mm² 黑（放在 hover／帶電之前，才會被它們蓋過） */
+.wire.w-pt { stroke: #d6453a; }
+.wire.w-ct { stroke: #2b2f36; }
 .wire.hover { stroke: #ffe28a; stroke-width: 3.4; filter: drop-shadow(0 0 2px #ffe28a); }
 .wire.sel { stroke: #ff4d4d; stroke-width: 3.4; }
 /* 帶電導線依相別著色（電工法規 R 紅、S 白、T 黑） */
@@ -178,11 +181,13 @@ button { font-family: inherit; }
 .wire.live-P { stroke: #2f6fde; filter: drop-shadow(0 0 1.4px #7fb0ff); }
 .wire.live-N { stroke: #1e3f8f; filter: drop-shadow(0 0 1.2px #7fb0ff); }
 .wire.live-D { stroke: #e09a00; filter: drop-shadow(0 0 1.2px #ffd27a); }
+.wire.live-X { filter: drop-shadow(0 0 1.6px #ffd84d) drop-shadow(0 0 .8px #ffd84d); }
 .wire.draw { transition: stroke-dashoffset .35s ease-out; }
 .wire-hit { fill: none; stroke: transparent; stroke-width: 10; cursor: pointer; }
 /* 考生要配的主電路線（第五題）：直流煞車 3.5mm² 藍、變壓器電源側 3.5mm² 黑 */
 .wire.pw-dc:not(.hover):not(.sel) { stroke: #2f6fde; stroke-width: 3.6; }
 .wire.pw-ac:not(.hover):not(.sel) { stroke: #23262b; stroke-width: 3.6; }
+.wire.pw-8:not(.hover):not(.sel) { stroke-width: 4.8; }
 .prewire { fill: none; stroke: #8a8f98; stroke-width: 1; stroke-dasharray: 2 1.5; pointer-events: none; }
 /* 燈／按鈕／BZ 到小 TB 的考場引接：一條短纜 */
 .prewire.cable { stroke: #6f757e; stroke-width: 2.2; stroke-dasharray: none; stroke-linejoin: round; opacity: .7; }
@@ -267,6 +272,7 @@ button { font-family: inherit; }
 .device .ebar-zone { fill: none; stroke: #6b7078; stroke-width: .7; stroke-dasharray: 3 2; }
 /* 接地線：8mm² 綠線，比控制線（1.25mm² 黃）粗 */
 .wire.ground { stroke: #2f9e44; stroke-width: 4.2; }
+.wire.ground.thin { stroke-width: 2.6; }
 .gnd-symbol { fill: none; stroke: #2f9e44; stroke-width: 1.2; stroke-linecap: round; }
 .tb2-g { fill: #2f9e44; font-weight: 800; pointer-events: none; font-family: var(--font); }
 /* TH-RY 操作區 */
@@ -400,6 +406,7 @@ button { font-family: inherit; }
 .schem .sch-plate { fill: none; stroke: #333; stroke-width: 2.6; }
 .schem .sch-link { fill: none; stroke: #888; stroke-width: 1; stroke-dasharray: 2 2; }
 .schem .sch-box { fill: none; stroke: #333; stroke-width: 1.2; }
+.schem .sch-gnd { fill: none; stroke: #2e9e57; stroke-width: 1.5; }
 .schem .sch-coil { fill: #fff; stroke: #333; stroke-width: 1.4; }
 .schem .sch-open { fill: #fff; stroke: #333; stroke-width: 1; }
 .schem .sch-dot { fill: #222; }
@@ -996,6 +1003,7 @@ body.drilling #app { visibility: hidden; }
 .schem.live .sch-w.ctl.lv-P { stroke: #2f6fde; stroke-width: 2.8; }
 .schem.live .sch-w.ctl.lv-N { stroke: #1e3f8f; stroke-width: 2.8; }
 .schem.live .sch-w.ctl.lv-D { stroke: #e09a00; stroke-width: 2.8; }
+.schem.live .sch-w.ctl.lv-X { stroke: #0e8f8f; stroke-width: 2.8; }
 .schem.live .sch-w.ctl.lv-half { stroke-dasharray: 6 3; }
 .schem.live .sym.lv-closed .plate, .schem.live .sym.lv-closed .sw { stroke: #109748; }
 .schem.live .sym.lv-closed .sym-hit { fill: rgba(16,151,72,.13); }
@@ -1034,3 +1042,39 @@ body.drilling #app { visibility: hidden; }
 .at-lamp { fill: #2a3038; stroke: #5a626d; stroke-width: 1; transition: fill .15s; }
 .at-lamp.on { fill: var(--c); stroke: #fff; filter: drop-shadow(0 0 3px var(--c)); }
 .at-tip { fill: #ffd84d; text-anchor: middle; font-family: var(--font); font-weight: 700; }
+
+/* ===== 第八題：比壓器、比流器、電表、切換開關 ===== */
+.device .epoxy { fill: #8b3a2b; }
+.device .print.on-epoxy { fill: #f6e2d8; }
+.device .print.faint2 { opacity: .62; font-weight: 500; }
+.device .meter-arc { fill: none; stroke: #2b3036; stroke-width: .5; }
+.device .meter-tick { stroke: #2b3036; stroke-width: .3; }
+.device .meter-tick.major { stroke-width: .6; }
+.device .meter-needle { stroke: #c62828; stroke-width: .75; stroke-linecap: round; pointer-events: none; }
+.device .meter-cover { fill: url(#g-shell-black); }
+.device .meter-read { fill: #1c5fb8; font-family: var(--font); font-weight: 800; text-anchor: middle; pointer-events: none; font-variant-numeric: tabular-nums; }
+.device .meter-read.on-dark { fill: #8fd0ff; }
+.device.reverse .meter-read { fill: #e02424; }
+.device .meter-reg { fill: #f2f2ee; font-family: ui-monospace, Consolas, monospace; font-weight: 700; text-anchor: middle; letter-spacing: .12em; pointer-events: none; }
+.device .disc-slot { fill: #14161a; }
+.device .disc { fill: url(#g-chrome); }
+.device .disc-mark { fill: #111; }
+.device .sel-handle { fill: url(#g-shell-mid); }
+.device .sel-pointer { fill: #fff; }
+.device .sel-mark { font-weight: 800; transition: fill .15s; }
+.device .sel-mark.on { fill: #d62828; }
+.device:hover .sel-knob { filter: brightness(1.2) drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
+.door-window { fill: rgba(150,200,235,.16); stroke: #6b7078; stroke-width: 1; stroke-dasharray: 5 3; }
+/* 場景：負載與各電表讀值 */
+.mt-node { fill: #ffd84d; }
+.mt-tap { stroke: #8a929c; stroke-width: 1.2; fill: none; }
+.mt-ct { fill: none; stroke: #7fd6ff; stroke-width: 1.6; }
+.mt-row { fill: #232830; }
+.mt-val { fill: #ffd84d; font-family: var(--font); font-weight: 800; font-variant-numeric: tabular-nums; }
+.mt-val.bad { fill: #ff7a7a; }
+.mt-axis { stroke: #3a414b; stroke-width: 1; fill: none; }
+.mt-tri { fill: rgba(77,255,154,.16); stroke: #4dff9a; stroke-width: 1.6; stroke-linejoin: round; transition: d .15s; }
+.mt-tri.ref { fill: none; stroke: #8a929c; stroke-width: 1; stroke-dasharray: 3 2; }
+.mt-tri.bad { fill: rgba(255,92,92,.16); stroke: #ff7a7a; }
+.mt-tri-lbl { fill: #e9ecf0; font-family: var(--font); font-weight: 700; text-anchor: middle; }
+.mt-load { font-size: 12px; color: var(--accent-2); }

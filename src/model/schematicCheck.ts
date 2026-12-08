@@ -2,7 +2,7 @@
  * 單線圖驗證（各題共用）：符號對到真的元件、圖上相連 ⇔ 參考接線同節點、用到的元件恰畫一次、無懸空線端與重疊腳位。
  */
 import type { QuestionDef, Wire } from './types';
-import { connectivity, referenceNets, pinKey, pinPos, type SchDiagram, type SchSym } from './schematic';
+import { connectivity, referenceNets, pinKey, pinPos, MULTI, type SchDiagram, type SchSym } from './schematic';
 import { defOf } from '../library';
 
 const local = (tid: string) => tid.slice(tid.indexOf('.') + 1);
@@ -29,6 +29,7 @@ const WANT: Record<string, (x: El) => boolean> = {
   ems: x => x.kind === 'contact' && x.type === 'b' && x.driver === 'press',
   'trip-nc': x => x.kind === 'contact' && x.type === 'b' && x.driver === 'trip',
   'trip-no': x => x.kind === 'contact' && x.type === 'a' && x.driver === 'trip',
+  meter: x => x.kind === 'coil',
   coil: x => x.kind === 'coil', lamp: x => x.kind === 'lamp', bz: x => x.kind === 'buzzer', fuse: x => x.kind === 'link' && !!x.fuse,
 };
 
@@ -46,6 +47,12 @@ export function elementError(q: QuestionDef, s: SchSym): string | null {
     const [c, b, a] = s.t.map(local);
     const eb = pair(c, b), ea = pair(c, a);
     return eb?.kind === 'contact' && eb.type === 'b' && ea?.kind === 'contact' && ea.type === 'a' ? null : `${s.id}: 不是 1c 接點`;
+  }
+  const multi = MULTI[s.kind];
+  if (multi) {
+    const ts = s.t.map(local);
+    const bad = multi.filter(([i, j]) => !pair(ts[i], ts[j]));
+    return bad.length ? `${s.id}: ${bad.map(([i, j]) => `${ts[i]}-${ts[j]}`).join('、')} 不是 ${s.dev} 的元件` : null;
   }
   if (s.kind === 'electrode') {
     const [e3, e2, e1] = s.t.map(local);
@@ -80,6 +87,8 @@ export function coverage(q: QuestionDef, d: Pick<SchDiagram, 'syms'>, wires: Wir
   for (const s of d.syms) {
     if (s.kind === 'src' || s.kind === 'term') continue;
     if (s.kind === 'co' || s.kind === 'electrode') { drawn.set(key(s.t[0], s.t[1]), 1); drawn.set(key(s.t[0], s.t[2]), 1); continue; }
+    const multi = MULTI[s.kind];
+    if (multi) { for (const [i, j] of multi) drawn.set(key(s.t[i], s.t[j]), (drawn.get(key(s.t[i], s.t[j])) ?? 0) + 1); continue; }
     drawn.set(key(s.t[0], s.t[1]), (drawn.get(key(s.t[0], s.t[1])) ?? 0) + 1);
   }
   const missing: string[] = [], dup: string[] = [];

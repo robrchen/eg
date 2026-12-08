@@ -8,11 +8,11 @@
  */
 import type { DeviceDef, ElementDef, QuestionDef, Wire } from './types';
 import { connectivity, pinKey, type SchDiagram } from './schematic';
-import { defOf } from '../library';
+import { defOf, LEAD_TB, DOOR_TB } from '../library';
 import { UnionFind } from '../engine/netlist';
 
 /** 端子台與接地銅排是「透明」的：只是把線接在一起，不算圖上的元件 */
-const TRANSPARENT = new Set(['TB16', 'TBM3', 'TBM4', 'TB8', 'TB12', 'TBL', 'GBAR', 'EBAR']);
+const TRANSPARENT = new Set<string>([...DOOR_TB, ...LEAD_TB, 'TBL', 'TB3P', 'GBAR', 'EBAR']);
 
 /* ================= 器具的等效端子對應 ================= */
 
@@ -76,8 +76,9 @@ export function automorphisms(def: DeviceDef): Auto[] {
     }
     autos = next;
   }
-  // 兩端對調：參考端子 a、b 的落點互換
-  const singles = clusters.filter(c => c.single);
+  // 兩端對調：參考端子 a、b 的落點互換（有極性的線圈、比流器一次側不能對調）
+  const polar = new Set(els.filter(e => (e.kind === 'coil' || e.kind === 'link') && e.polar).flatMap(e => e.t));
+  const singles = clusters.filter(c => c.single && !c.order.some(t => polar.has(t)));
   if (autos.length * 2 ** singles.length <= 8192) {
     for (const c of singles) {
       const [a, b] = c.order;
@@ -165,6 +166,10 @@ export function computeProgress(q: Pick<QuestionDef, 'devices' | 'passThrough'>,
     return `${p.dev}.${a ? a[i].get(p.local) ?? p.local : p.local}`;
   };
   const netIds = [...new Set(pins.map(p => p.net))];
+  // 接地節點：圖上畫了接地銅排的腳位。銅排把它們全部接在一起是本來就該有的（第八題：PT、CT 二次側與各外殼分別接地），不算互相碰線
+  const gndNets = new Set(pins.filter(p => { const k = kindOf.get(p.dev); return k === 'GBAR' || k === 'EBAR'; }).map(p => p.net));
+  /** 同一群導線碰到幾個「不該相通」的節點：接地節點合起來算一個 */
+  const distinct = (ns: Set<string>): number => { let n = 0, g = 0; for (const x of ns) if (gndNets.has(x)) g = 1; else n++; return n + g; };
   /** 分數：各節點已完成的連接數總和 − 4 ×（同一群導線碰到兩個以上節點的次數） */
   const score = (override?: [string, number]): number => {
     const rootsOfNet = new Map<string, Set<string>>(), termsOfNet = new Map<string, Set<string>>(), netsOfRoot = new Map<string, Set<string>>();
@@ -176,7 +181,7 @@ export function computeProgress(q: Pick<QuestionDef, 'devices' | 'passThrough'>,
     }
     let s = 0;
     for (const n of netIds) s += termsOfNet.get(n)!.size - rootsOfNet.get(n)!.size;
-    for (const ns of netsOfRoot.values()) s -= 4 * (ns.size - 1);
+    for (const ns of netsOfRoot.values()) s -= 4 * (distinct(ns) - 1);
     return s;
   };
   // 只有碰到導線的器具才需要找（其餘維持恆等）；逐器具挑最好的，最多四輪
@@ -230,7 +235,7 @@ export function computeProgress(q: Pick<QuestionDef, 'devices' | 'passThrough'>,
     const connected = big.length >= 2 ? big : [];
     const clash: string[] = [], stray: string[] = [];
     for (const r of groups.keys()) {
-      for (const other of netsOfRoot.get(r) ?? []) if (other !== id) clash.push(...byNet.get(other)!.terms.filter(t => uf.find(t) === r));
+      for (const other of netsOfRoot.get(r) ?? []) if (other !== id && !(gndNets.has(id) && gndNets.has(other))) clash.push(...byNet.get(other)!.terms.filter(t => uf.find(t) === r));
       stray.push(...(strayOfRoot.get(r) ?? []));
     }
     const state: NetState = clash.length || stray.length ? 'bad' : need > 0 && have === need ? 'done' : have > 0 ? 'part' : need === 0 ? 'done' : 'none';

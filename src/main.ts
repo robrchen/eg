@@ -25,6 +25,7 @@ import { SumpScene } from './view/sceneSump';
 import { PressScene } from './view/scenePress';
 import { DoorScene } from './view/sceneDoor';
 import { AtsScene } from './view/sceneAts';
+import { MeterScene } from './view/sceneMeter';
 import { FloatWin } from './view/floatWin';
 import { computeProgress, type NetProgress, type Progress } from './model/schemProgress';
 
@@ -692,10 +693,12 @@ const scene = q.scene?.kind === 'pump'
     toggle: dev => { if (!sim) { toast('先切到通電測試'); return; } act(s => s.press(dev, true)); sfx.click(); },
     set: (dev, on) => { if (sim) act(s => s.setSwitch(dev, on)); },
   })
+  : q.scene?.kind === 'meter'
+  ? new MeterScene(q, { nfb: () => { if (sim) { act(s => s.nfb(!s.nfbOn)); sfx.click(); } else toast('先切到「看動作」或「通電測試」'); } })
   : q.scene?.kind === 'ats'
   ? new AtsScene(q, { nfb: id => { if (sim) { act(s => s.nfb(!s.nfbIs(id), undefined, id)); sfx.click(); } else toast('先切到「看動作」或「通電測試」'); } })
   : new Scene(q);
-const sceneWin = new FloatWin(q.scene?.kind === 'ats' ? '場景：常用／備用電源自動切換' : q.scene?.kind === 'pump' ? '場景：抽水泵與水塔' : q.scene?.kind === 'sump' ? '場景：污排水泵與污水池' : q.scene?.kind === 'press' ? '場景：沖床機與直流煞車' : q.scene?.kind === 'door' ? '場景：自動門' : '場景：電動機');
+const sceneWin = new FloatWin(q.scene?.kind === 'meter' ? '場景：負載與各電表讀值' : q.scene?.kind === 'ats' ? '場景：常用／備用電源自動切換' : q.scene?.kind === 'pump' ? '場景：抽水泵與水塔' : q.scene?.kind === 'sump' ? '場景：污排水泵與污水池' : q.scene?.kind === 'press' ? '場景：沖床機與直流煞車' : q.scene?.kind === 'door' ? '場景：自動門' : '場景：電動機');
 scene.onFloat = () => sceneWin.toggle(scene.root);
 hud.mountTop('sim', scene.root);
 
@@ -778,6 +781,6 @@ if (store.state.mode === 'sim') store.state.mode = 'wire';
 if (store.demo) { startSim(); hud.showTab('sim'); if (isMobile()) mobileSide = 'drawer'; }
 applyMobileLayout();
 render();
-if (store.demo) toast(q.sources ? '線已經接好：點 ATS 盤上的 NFB1（市電）、NFB2（發電機）把手，看它怎麼自動切換' : '線已經接好：先點 NFB 把手送電，再按按鈕看動作', 'ok');
+if (store.demo) toast(q.scene?.kind === 'meter' ? '線已經接好：先點 NFB 把手送電，再點 VS、AS 的旋鈕換檔看電表' : q.scene?.kind === 'ats' ? '線已經接好：點 ATS 盤上的 NFB1（市電）、NFB2（發電機）把手，看它怎麼自動切換' : '線已經接好：先點 NFB 把手送電，再按按鈕看動作', 'ok');
 try { if (new URLSearchParams(location.search).has('drill')) openDrill(); } catch { /* ignore */ }
 setInterval(() => { if (store.timerRunning()) hud.render(sim); }, 1000);

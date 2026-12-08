@@ -16,7 +16,9 @@ export type TerminalRole =
   | 'ground'  // 設備接地（G 端子板、E 接地極）：只能與接地端子相接，導線自動變 8mm² 綠線
   | 'main'    // 主電路端子（僅顯示，不可接）
   | 'mainw'   // 主電路端子，由考生配線（第五題：直流煞車主電路、變壓器電源側，3.5mm² 藍／黑線）
-  | 'dc';     // 直流輸出（整流器 +／−、計數器 +12V）
+  | 'dc'      // 直流輸出（整流器 +／−、計數器 +12V）
+  | 'pt'      // 電壓回路（第八題：比壓器、儀表電壓端子、伏特計切換開關；2mm² 紅線）
+  | 'ct';     // 電流回路（第八題：比流器二次側、儀表電流端子、安培計切換開關；2mm² 黑線）
 
 export interface TerminalDef {
   id: string;        // 器具內唯一 id，例如 'a左上'、'A1'
@@ -30,6 +32,8 @@ export interface TerminalDef {
   wireable?: boolean; // 預設 true
   /** 電源相別（電工法規色：R 紅、S 白、T 黑），端子點用相色填 */
   phase?: 'R' | 'S' | 'T';
+  /** 可以接接地線的非接地端子（第八題：比壓器、比流器的二次側要有一點接地） */
+  groundable?: boolean;
 }
 
 /** 接點驅動來源：同一器具內部的狀態 */
@@ -43,14 +47,18 @@ export type ContactDriver = 'coil' | 'timer' | 'trip' | 'press'
   | 'level2'     // 液面控制器 61F-G2 第二組電驛（U2）：電源有電且 E4 經浮球／水與 E3 相通（異常水位）時動作
   | 'bs'         // 水銀浮球開關（污水池）：仰角向上時閉合；水位升到設定點浮起、降到低水位落下，也可點一下手動抬起
   | 'atsA'       // 自動切換開關 ATS 的限制開關 LSA：切換機構停在常用側（A）時動作
-  | 'atsB';      // ATS 的限制開關 LSB：切換機構停在備用側（B）時動作
+  | 'atsB'       // ATS 的限制開關 LSB：切換機構停在備用側（B）時動作
+  | 'sel';       // 多段切換開關（第八題 VS／AS）：旋鈕停在 pos 列出的檔位時閉合
 
 export type ElementDef =
-  | { kind: 'coil'; t: [string, string]; name?: string }   // 多線圈器具（KR 的 SC／RC）以 name 區分
+  /** 多線圈器具（KR 的 SC／RC）以 name 區分；polar＝有極性（比壓器、比流器、電表線圈），兩端不能對調 */
+  | { kind: 'coil'; t: [string, string]; name?: string; polar?: boolean }
   | { kind: 'lamp'; t: [string, string] }
   | { kind: 'buzzer'; t: [string, string] }
-  | { kind: 'link'; t: [string, string]; fuse?: boolean }
-  | { kind: 'contact'; t: [string, string]; type: 'a' | 'b'; driver: ContactDriver; name: string };
+  /** polar：有方向的導體（比流器一次側 K→L），兩端不能對調 */
+  | { kind: 'link'; t: [string, string]; fuse?: boolean; polar?: boolean }
+  /** pos：driver 為 sel 時，旋鈕在哪幾個檔位這個接點閉合 */
+  | { kind: 'contact'; t: [string, string]; type: 'a' | 'b'; driver: ContactDriver; name: string; pos?: number[] };
 
 export type DeviceKind =
   | 'MC' | 'TR' | 'TRF' | 'KR' | 'THRY' | 'PB' | 'PL' | 'BZ' | 'DF' | 'NFB' | 'TB1' | 'TB2' | 'TB16' | 'TBM4' | 'TBM3' | 'GBAR' | 'EBAR'
@@ -82,7 +90,24 @@ export type DeviceKind =
   // 第七題起新增
   | 'TRN'     // 通電延遲限時電驛，限時接點 1c（8-5 限時 b／8-6 限時 a），沒有瞬時接點
   | 'ATS'     // 自動切換開關（切換馬達 TM、限制開關 LSA／LSB；引線已配至 ATS 盤的 TB2 再到控制箱 TB1）
-  | 'TBL';    // 16P 引接端子台（有編號）：控制箱 TB1／ATS 盤 TB2，每格標著引接自 ATS 盤的哪一條線
+  | 'TBL'     // 16P 引接端子台（有編號）：控制箱 TB1／ATS 盤 TB2，每格標著引接自 ATS 盤的哪一條線
+  // 第八題起新增
+  | 'PT'      // 比壓器 1φ 220/110V（一次、二次與外殼接地都引接至 TB7）
+  | 'CT'      // 比流器 50/5A（一次側 K、L 由考生穿主線路；二次側 k、ℓ 與外殼接地引接至 TB6）
+  | 'WH'      // 瓦時計 3φ3W（P1 P2 P3 1S 1L 3S 3L 引接至 TB5）
+  | 'VARH'    // 乏時計 3φ3W（同上）
+  | 'PFM'     // 功因計 3φ3W 平衡式（P2 P3 1S 1L 引接至 TB12）
+  | 'VM'      // 伏特計（V1 V2 引接至 TB8）
+  | 'AM'      // 安培計（A1 A2 引接至 TB12）
+  | 'VS'      // 伏特計用切換開關（R S T V1 V2 引接至 TB9；OFF／RS／ST／TR）
+  | 'AS'      // 安培計用切換開關（R T A1 A2 引接至 TB10；OFF／R／S／T）
+  | 'DFL'     // 栓型保險絲，上下端子已引接至端子台（第八題：PT 一次側保險絲引接至 TB7）
+  | 'TB3P'    // 3P 主電路端子台，由考生配線（第八題 TB1：NFB 負載側，主線路從這裡出發）
+  | 'TBLD'    // 負載端子台 A B C G（第八題 TB2：模擬 10kVA 負載，外殼接地由考生配線）
+  | 'TBM6'    // 引接端子台 6P（無編號）
+  | 'TB20'    // 引接端子台 20P（無編號）
+  | 'TB10V'   // 引接端子台 10P 直立（無編號）
+  | 'TB10D';  // 過門線端子台 10P（TB3／TB4）
 
 export interface DeviceDef {
   kind: DeviceKind;
@@ -130,6 +155,8 @@ export interface DeviceInstance {
   wireClass?: 'dc' | 'ac';
   /** 引接端子台上下顛倒：考生接線那排在上、引接那排在下（引接來源在端子台下方時用） */
   flip?: boolean;
+  /** 儀表倍率（第八題）：伏特計＝PT 比、安培計＝CT 比；瓦時計／乏時計＝PT 比 × CT 比 */
+  ratio?: number;
 }
 
 export interface DuctRect { panel: PanelId; x: number; y: number; w: number; h: number }
@@ -155,7 +182,13 @@ export type SimAction =
   | { do: 'set'; device: string; on: boolean }
   /** 水位 0（空）～1（滿）。第三題水塔：E2 在 0.35、E1 在 0.85；第四題污水池：各浮球的 levelOn／levelOff */
   | { do: 'level'; value: number }
-  | { do: 'expect'; state: Record<string, boolean>; note: string };
+  /** 多段切換開關（VS／AS）轉到第幾檔（0＝OFF） */
+  | { do: 'sel'; device: string; pos: number }
+  /**
+   * meters：儀表讀值要落在 [最小, 最大] 之間（鍵：伏特計／安培計的器具 id；瓦時計／乏時計為 kW／kvar，負值＝逆轉；
+   * 功因計為 cosφ，滯後為正、超前為負）
+   */
+  | { do: 'expect'; state: Record<string, boolean>; note: string; meters?: Record<string, [number, number]> };
 
 export interface Scenario { name: string; steps: SimAction[] }
 
@@ -241,10 +274,23 @@ export interface AtsScene {
   timers?: { id: string; name: string }[];
 }
 
+/**
+ * 儀表監視盤場景（第八題）：三相負載經比流器、比壓器接到瓦時計、乏時計、功因計、伏特計、安培計；
+ * 讀值由 engine/metering.ts 依實際接線用相量算出。
+ */
+export interface MeterScene {
+  kind: 'meter';
+  nfb: string;
+  /** 負載端子台（上面掛模擬的三相平衡負載） */
+  load: string;
+  wh: string; varh: string; pf: string; vm: string; am: string; vs: string; as: string;
+  pt: string[]; ct: string[];
+}
+
 /** 題目自訂的電源點：某個端子帶哪一相；nfb 有寫的話那只無熔線開關投入才有電 */
 export interface SourceDef { t: string; phase: 'A' | 'B' | 'C'; nfb?: string }
 /** 盤面上的附加外框（第二個箱體、箱體之間的導線管），純顯示 */
-export interface ExtraShape { kind: 'board' | 'pipe'; panel: PanelId; x: number; y: number; w: number; h: number; name?: string }
+export interface ExtraShape { kind: 'board' | 'pipe' | 'window'; panel: PanelId; x: number; y: number; w: number; h: number; name?: string }
 
 export interface QuestionDef {
   id: string;
@@ -263,7 +309,7 @@ export interface QuestionDef {
   /** 單線圖（重繪，符號腳位綁實體端子；見 model/schematic.ts） */
   schematic?: SchDiagram;
   /** 場景動畫：電動機（預設；器具 id 省略則依 MCF／MCR／MCS／MCD、TR｜TR1、THRY、EMS 猜）或抽水泵（第三題） */
-  scene?: MotorScene | PumpScene | SumpScene | PressScene | DoorScene | AtsScene;
+  scene?: MotorScene | PumpScene | SumpScene | PressScene | DoorScene | AtsScene | MeterScene;
   /**
    * 參考接線裡屬於「考生要配的主線路」的步驟編號（第五題：變壓器電源側＋直流煞車）。
    * 有設定的題目可以切換成「主線路已接好」：這幾步的線先幫你接上並鎖住，只練控制電路。
@@ -276,6 +322,8 @@ export interface QuestionDef {
    * 有設定就取代預設的「TB1 永遠有電＋NFB 負載側」，各只 NFB 可以分開投入。
    */
   sources?: SourceDef[];
-  /** 盤面附加外框：第二個箱體（ATS 盤）、PVC 導線管 */
+  /** 盤面附加外框：第二個箱體（ATS 盤）、PVC 導線管、門板上的視窗（第八題：看得到器具板上的瓦時計、乏時計） */
   extra?: ExtraShape[];
+  /** 必須接地的非接地端子（第八題：PT 二次側 P2、CT 二次側 ℓ）：經導線／引接線要連到 G 端子板 */
+  mustGround?: { t: string; text: string }[];
 }

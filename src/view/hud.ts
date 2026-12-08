@@ -1,6 +1,8 @@
 import type { PanelId, QuestionDef } from '../model/types';
 import type { Store, Mode } from '../store';
 import type { Simulator } from '../engine/simulator';
+import { meterText } from '../engine/grader';
+import { SEL_POS } from '../library/meters';
 
 export interface HudCallbacks {
   setMode(m: Mode): void;
@@ -195,8 +197,10 @@ export class Hud {
     // 通電
     const s = mk('sim', '通電');
     const sRow = h('div', 'row');
-    const split = !!this.q.sources;   // 第七題：NFB1（常用）、NFB2（備用）分開操作
-    const nfbIds: (string | undefined)[] = split ? [...new Set(this.q.sources!.flatMap(x => (x.nfb ? [x.nfb] : [])))] : [undefined];
+    const srcNfb = [...new Set((this.q.sources ?? []).flatMap(x => (x.nfb ? [x.nfb] : [])))];
+    const split = srcNfb.length > 1;   // 第七題：NFB1（常用）、NFB2（備用）分開操作
+    const meter = this.q.scene?.kind === 'meter';   // 第八題：儀表盤，沒有按鈕，操作的是 VS／AS 旋鈕
+    const nfbIds: (string | undefined)[] = split ? srcNfb : [undefined];
     for (const id of nfbIds) {
       const b = btn(`投入 ${id ?? 'NFB'}`, '', () => this.cb.simNfb(b.dataset.on !== '1', id));
       this.nfbBtns.push([id, b]); sRow.appendChild(b);
@@ -219,13 +223,14 @@ export class Hud {
     const pbs = this.q.devices.filter(d => d.kind === 'PB').map(d => d.id + (d.latch ? '（按一下自鎖）' : '')).join(' / ') + (this.q.devices.some(d => d.kind === 'COS') ? '；點 COS 旋鈕切換手動／自動' : '') + (this.q.devices.some(d => d.kind === 'BS') ? '；點浮球可用手抬起／放下' : '') + (this.q.scene?.kind === 'door' ? '；點箱外的光電開關切換有人／沒人；LS 由門自動帶動（可在場景關掉改成自己點）' : this.q.devices.some(d => d.kind === 'LS') ? '；按住 LS＝壓下柱塞（計數一次）' : '');
     // 看動作：這題的線已接好，說明怎麼操作、看懂之後從哪裡開始接
     this.demoBar = h('div', 'guide-step demo-bar', `<span class="n">看動作</span>　這題的線已經照參考接線<b>接好了</b>（鎖住不能改），先弄懂它怎麼動作再接線。
-      <ol><li>${split ? '點 ATS 盤上的 <b>NFB1</b>（常用電源）、<b>NFB2</b>（備用電源）把手送電或停電' : '點器具板上的 <b>NFB 把手</b>送電'}</li><li>${split ? '看限時電驛、輔助電驛、ATS 和指示燈怎麼跟著動，下面的場景會畫出負載由哪一路供電' : '在操作面板按按鈕、切開關，看電驛、指示燈和下面的場景怎麼動'}</li><li>照下面的<b>動作檢查</b>一項一項做；勾「動作解說」會放慢並說明每一步的因果</li></ol>`);
+      <ol><li>${split ? '點 ATS 盤上的 <b>NFB1</b>（常用電源）、<b>NFB2</b>（備用電源）把手送電或停電' : '點器具板上的 <b>NFB 把手</b>送電'}</li><li>${split ? '看限時電驛、輔助電驛、ATS 和指示燈怎麼跟著動，下面的場景會畫出負載由哪一路供電' : meter ? '點操作面板上 <b>VS</b>、<b>AS</b> 的旋鈕換檔，看伏特計、安培計的指針；瓦時計、乏時計在器具板上方。下面的場景可以改負載的容量與功因' : '在操作面板按按鈕、切開關，看電驛、指示燈和下面的場景怎麼動'}</li><li>照下面的<b>動作檢查</b>一項一項做；勾「動作解說」會放慢並說明每一步的因果</li></ol>`);
     this.demoOwn = h('div', 'hint');
     const dRow = h('div', 'row');
     dRow.append(btn('看懂了，自己接線 ▶', 'small primary', () => this.cb.setMode('wire')), btn('照步驟引導接', 'small', () => this.cb.setMode('guide')));
     this.demoBar.append(this.demoOwn, dRow);
     this.simHint = h('div', 'hint', split
       ? `「看動作」或「通電測試」中，用 ATS 盤上的 NFB1（常用電源）、NFB2（備用電源）把手模擬停電、復電。${fixed ? `<br>${fixed}（為了好練習設得比考場短）。` : ''}`
+      : meter ? '「看動作」或「通電測試」中，點操作面板上 VS、AS 的旋鈕換檔（OFF → 第一檔 → …）；NFB 可點器具板上的把手。電表讀值是依你的接線算出來的：極性或相序接錯，讀值就真的會錯。'
       : `「看動作」或「通電測試」中，在操作面板按 ${pbs}；NFB 可點器具板上的把手。${fixed ? `<br>${fixed}（依電路圖設定）。` : ''}`);
     s.pane.append(this.demoBar, this.simHint, sRow, this.timerLabel, range, this.statusGrid);
     // 引導
@@ -322,7 +327,17 @@ export class Hud {
       const snap = sim.snapshot();
       this.statusGrid.replaceChildren();
       for (const d of this.q.devices) {
-        if (!['MC', 'TR', 'TRF', 'KR', 'BZ', 'PL', 'RY', 'MR', 'LC', 'COS', 'FS', 'LC2', 'BS', 'MCP', 'CNT', 'TB4W', 'TRI', 'TRN', 'RY3', 'PH', 'ATS'].includes(d.kind)) continue;
+        if (!['MC', 'TR', 'TRF', 'KR', 'BZ', 'PL', 'RY', 'MR', 'LC', 'COS', 'FS', 'LC2', 'BS', 'MCP', 'CNT', 'TB4W', 'TRI', 'TRN', 'RY3', 'PH', 'ATS', 'PT', 'VM', 'AM', 'WH', 'VARH', 'PFM', 'VS', 'AS'].includes(d.kind)) continue;
+        if (d.kind === 'VM' || d.kind === 'AM' || d.kind === 'WH' || d.kind === 'VARH' || d.kind === 'PFM') {
+          const v = sim.meters().values[d.id] ?? 0;
+          this.statusGrid.appendChild(h('div', `cell ${Math.abs(v) > .05 ? 'on' : ''}`, `${d.label ?? d.id} ${meterText(this.q, d.id, v)}`));
+          continue;
+        }
+        if (d.kind === 'VS' || d.kind === 'AS') {
+          const pos = sim.state.get(d.id)?.pos ?? 0;
+          this.statusGrid.appendChild(h('div', `cell ${pos ? 'on' : ''}`, `${d.label ?? d.id} ${SEL_POS[d.kind][pos]}`));
+          continue;
+        }
         const cls = d.kind === 'PL' ? `lamp${d.color === '#2ecc71' ? 'G' : d.color === '#f1c40f' ? 'Y' : d.color === '#f4f4f2' ? 'W' : 'R'}` : d.kind === 'BZ' ? 'bz' : '';
         const name = d.label ?? d.id;
         const label = d.kind === 'KR' ? `KR ${snap[d.id] ? '正' : '反'}`
@@ -339,6 +354,7 @@ export class Hud {
           : name;
         this.statusGrid.appendChild(h('div', `cell ${cls} ${(d.kind === 'TB4W' ? snap[`${d.id}.brake`] : snap[d.id]) ? 'on' : ''}`, label));
       }
+      for (const id of sim.meters().ctOpen) { const c = h('div', 'cell on', `${id} 二次側開路！`); c.style.cssText = 'grid-column: span 3; background:#6b2323; border-color:#ff5c5c'; this.statusGrid.appendChild(c); }
       if (sim.shortCircuit) { const c = h('div', 'cell on', '短路！D-F 燒斷'); c.style.cssText = 'grid-column: span 3; background:#6b2323; border-color:#ff5c5c'; this.statusGrid.appendChild(c); }
     } else {
       this.statusGrid.replaceChildren(h('div', 'hint', '尚未通電。切到「看動作」（參考接線）或「通電測試」（你接的線）。'));

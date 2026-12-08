@@ -40,7 +40,27 @@ export function routeWire(a: Pt, b: Pt, ducts: DuctRect[], seed: string): Pt[] {
 
   const pa = enter(a, da);
   pts.push(pa);
-  if (da !== db) {
+  // 垂直線槽不只一條（第八題的 U 形線槽）：沒有單一主槽，改沿相接的線槽一段一段走
+  if (da !== db && ducts.filter(isVertical).length > 1) {
+    const touch = (p: DuctRect, q: DuctRect) => p.x <= q.x + q.w && q.x <= p.x + p.w && p.y <= q.y + q.h && q.y <= p.y + p.h;
+    const prev = new Map<DuctRect, DuctRect | null>([[da, null]]);
+    const queue = [da];
+    while (queue.length && !prev.has(db)) {
+      const d = queue.shift()!;
+      for (const n of ducts) if (!prev.has(n) && touch(d, n)) { prev.set(n, d); queue.push(n); }
+    }
+    if (prev.has(db)) {
+      const path: DuctRect[] = [];
+      for (let d: DuctRect | null = db; d; d = prev.get(d) ?? null) path.unshift(d);
+      for (let i = 1; i < path.length; i++) {
+        const p = path[i - 1], q = path[i];
+        if (isVertical(p) === isVertical(q)) continue;
+        const v = isVertical(p) ? p : q, h = isVertical(p) ? q : p;
+        pts.push({ x: cx(v) + off(v), y: cy(h) + off(h) });
+      }
+    }
+    pts.push(enter(b, db));
+  } else if (da !== db) {
     const trunk = ducts.find(isVertical) ?? da;
     // 從 da 走到主槽，再沿主槽到 db 的高度
     if (da !== trunk) {

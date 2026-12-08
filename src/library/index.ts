@@ -11,12 +11,13 @@ import { THRY, THRY2 } from './thry';
 import { PB, PL, BZ, COS } from './operator';
 import { DF, NFB, NFB2, TRREC } from './power';
 import { CNT, LS, PH } from './press';
-import { TB1, TB2, TB16, TBM4, TBM3, GBAR, EBAR, TB8, TB4M, TB12, TB4W } from './terminalBlocks';
+import { TB1, TB2, TB16, TBM4, TBM3, GBAR, EBAR, TB8, TB4M, TB12, TB4W, TBM6, TB20, TB10V, TB10D, TB3P, TBLD } from './terminalBlocks';
 import { RY, MR } from './relay8';
 import { LC, ELEC, FS, LC2, BS } from './levelCtrl';
 import { ATS, TBL } from './ats';
+import { PT, CT, WH, VARH, PFM, VM, AM, VS, AS, DFL } from './meters';
 
-export const LIBRARY: Record<DeviceKind, DeviceDef> = { MC, TR: TR_YD, TRF: TR_OFF, KR, THRY, PB, PL, BZ, DF, NFB, TB1, TB2, TB16, TBM4, TBM3, GBAR, EBAR, RY, MR, LC, ELEC, FS, COS, THRY2, TB8, TB4M, LC2, BS, TB12, MCP, TRREC, CNT, LS, TB4W, TRI: TR_INST, RY3, PH, NFB2, ATS, TBL, TRN: TR_ON };
+export const LIBRARY: Record<DeviceKind, DeviceDef> = { MC, TR: TR_YD, TRF: TR_OFF, KR, THRY, PB, PL, BZ, DF, NFB, TB1, TB2, TB16, TBM4, TBM3, GBAR, EBAR, RY, MR, LC, ELEC, FS, COS, THRY2, TB8, TB4M, LC2, BS, TB12, MCP, TRREC, CNT, LS, TB4W, TRI: TR_INST, RY3, PH, NFB2, ATS, TBL, TRN: TR_ON, PT, CT, WH, VARH, PFM, VM, AM, VS, AS, DFL, TB3P, TBLD, TBM6, TB20, TB10V, TB10D };
 
 /** 相容舊名稱 */
 export const DEVICE_DEFS = LIBRARY;
@@ -32,6 +33,10 @@ export const KIND_NAME: Record<DeviceKind, string> = {
   MCP: '電磁接觸器 2a2b（主接點由考生配線）', TRREC: '變壓器＋橋式整流器', CNT: '計數器（外部復歸、1c）', LS: '限制開關 1a1b（柱塞型）', TB4W: '端子台 4P（主電路，可接直流煞車）',
   TRI: '通電延遲限時電驛 1c＋瞬時 1a（8-pin 底座）', RY3: '輔助電驛 3c（11-pin 底座）', PH: '光電開關（透過型，1c）', NFB2: '無熔線開關 2P',
   ATS: '自動切換開關 ATS', TBL: '引接端子台 16P（有編號）', TRN: '通電延遲限時電驛 1c（8-pin 底座）',
+  PT: '比壓器 PT', CT: '比流器 CT（貫穿式）', WH: '瓦時計 3φ3W', VARH: '乏時計 3φ3W', PFM: '功因計 3φ3W（平衡式）', VM: '伏特計', AM: '安培計',
+  VS: '伏特計用切換開關 VS', AS: '安培計用切換開關 AS', DFL: '栓型保險絲（已引接至端子台）',
+  TB3P: '端子台 3P（主電路，由考生配線）', TBLD: '負載端子台 4P（A B C G）', TBM6: '引接端子台 6P（無編號）', TB20: '引接端子台 20P（無編號）',
+  TB10V: '引接端子台 10P（無編號，直立）', TB10D: '端子台 10P（過門線）',
 };
 
 /** 材料表規格（第二站各題相同的預設；MC 容量、EMS 等在題目檔用 spec 覆寫） */
@@ -49,6 +54,9 @@ export const KIND_SPEC: Partial<Record<DeviceKind, string>> = {
   TRI: 'AC 220V, 0–10 sec, 限時接點 1c, 瞬時接點 1a, ON Delay, 附底座', RY3: 'AC 220V, 5A, 3c, 附底座',
   PH: '紅外線式, AC 220V, 接點 1c, 透過型, 含投光器及受光器', NFB2: '2P, 220V, 50AF, 15AT, IC 5kA',
   ATS: '3P, 600V, 100A, 附電氣及機械連鎖、手動操作桿', TBL: '16P, 600V, 20A', TRN: 'AC 220V, 0–30 sec, 限時接點 1c, ON Delay, 附底座',
+  PT: '1φ, 220/110V, 100VA', CT: '50/5A, 15VA（貫穿匝數依銘牌）', WH: '3φ3W, 110V, 5A', VARH: '3φ3W, 110V, 5A', PFM: '3φ3W, 110V, 5A, 平衡式',
+  VM: 'coil 150V, 刻度 0–300V', AM: 'AC 0–5A, 刻度 0–50A', VS: '3φ3W, 250VAC, 10A', AS: '3φ3W, 250VAC, 10A', DFL: '500V, 2A, 含腳座',
+  TB3P: '3P, 600V, 50A', TBLD: '4P, 600V, 50A', TBM6: '6P, 600V, 20A', TB20: '20P, 600V, 20A', TB10V: '10P, 600V, 20A', TB10D: '10P, 600V, 20A',
 };
 /**
  * 接地端子（G、E、61F-G 的 E3、電極棒 E3）：只能與接地端子相接，導線自動畫成綠色接地線。
@@ -68,9 +76,46 @@ export function isGroundTerm(ctx: GroundCtx, tid: string): boolean {
   const link = ctx.passThrough.find(p => (p.a === tid || p.b === tid) && !p.a.startsWith('TB3.'));
   return !!link && roleOf(link.a === tid ? link.b : link.a) === 'ground';
 }
+/** 無編號的引接端子台：一側引接自器具本體（已配妥）、另一側給考生；沒引接到器具的空格不顯示 */
+export const LEAD_TB = new Set<DeviceKind>(['TB8', 'TB12', 'TBM3', 'TBM4', 'TBM6', 'TB20', 'TB10V']);
+/** 過門線端子台（TB3／TB4） */
+export const DOOR_TB = new Set<DeviceKind>(['TB16', 'TB10D']);
 /** 考場引接用的端子台（一側引接自器具本體、另一側給考生） */
-const PRE_TB = new Set<DeviceKind>(['TB8', 'TB12', 'TBM3', 'TBM4', 'TBL']);
-export const isGroundWire = (ctx: GroundCtx, w: { a: string; b: string }): boolean => isGroundTerm(ctx, w.a) && isGroundTerm(ctx, w.b);
+const PRE_TB = new Set<DeviceKind>([...LEAD_TB, 'TBL']);
+/** 這個端子（或引接端子台上引接自它的那一格）在器具庫裡的定義 */
+function bodyTerm(ctx: GroundCtx, tid: string): TerminalDef | null {
+  const devices = Array.isArray(ctx) ? ctx : ctx.devices;
+  const defOfT = (t: string): TerminalDef | null => {
+    const d = devices.find(x => x.id === t.slice(0, t.lastIndexOf('.')));
+    return d ? LIBRARY[d.kind].terminals.find(x => x.id === t.slice(t.lastIndexOf('.') + 1)) ?? null : null;
+  };
+  const d = devices.find(x => x.id === tid.slice(0, tid.lastIndexOf('.')));
+  if (!d) return null;
+  if (Array.isArray(ctx) || !PRE_TB.has(d.kind)) return defOfT(tid);
+  const link = ctx.passThrough.find(p => (p.a === tid || p.b === tid) && !p.a.startsWith('TB3.'));
+  return link ? defOfT(link.a === tid ? link.b : link.a) : defOfT(tid);
+}
+/** 可以接接地線的非接地端子：比壓器、比流器的二次側（本體端子，或引接自它的端子台格子） */
+export const isGroundable = (ctx: GroundCtx, tid: string): boolean => !!bodyTerm(ctx, tid)?.groundable;
+/** 接地線：兩端都是接地端子，或一端是接地端子、另一端是 PT／CT 二次側（二次側接地） */
+export const isGroundWire = (ctx: GroundCtx, w: { a: string; b: string }): boolean => {
+  const ga = isGroundTerm(ctx, w.a), gb = isGroundTerm(ctx, w.b);
+  return (ga && gb) || (ga && isGroundable(ctx, w.b)) || (gb && isGroundable(ctx, w.a));
+};
+/**
+ * 儀表回路的導線顏色（第八題）：電流回路（比流器二次側）2mm² 黑、電壓回路（比壓器一、二次側）2mm² 紅；其他題目回 null。
+ * 一條線只要有一端落在電流回路的端子（經引接端子台看到本體）就算電流回路，其餘都算電壓回路。
+ */
+export function meterWireClass(ctx: GroundCtx, w: { a: string; b: string }): 'pt' | 'ct' | null {
+  const devices = Array.isArray(ctx) ? ctx : ctx.devices;
+  if (!devices.some(d => d.kind === 'PT' || d.kind === 'CT')) return null;
+  // 主線路看端子本身（TB6 的 R S T 雖然引接自 TB1，接出去的是比壓器一次側的紅線）
+  const direct = (t: string) => { const d = devices.find(x => x.id === t.slice(0, t.lastIndexOf('.'))); return d ? LIBRARY[d.kind].terminals.find(x => x.id === t.slice(t.lastIndexOf('.') + 1))?.role : undefined; };
+  if (direct(w.a) === 'mainw' || direct(w.b) === 'mainw') return null;
+  const ra = bodyTerm(ctx, w.a)?.role, rb = bodyTerm(ctx, w.b)?.role;
+  if (ra === 'ground' || rb === 'ground') return null;
+  return ra === 'ct' || rb === 'ct' ? 'ct' : 'pt';
+}
 /**
  * 水銀浮球開關的引線（本體端子，或引接自它的端子台格子）：代替電極棒，一條接共用電極 E3（接地端子）、一條接 E1／E4，
  * 兩條不分極性，所以它是唯一可以同時和接地端子、控制端子相接的端子。
@@ -83,9 +128,9 @@ export function isFloatLead(ctx: GroundCtx, tid: string): boolean {
   const link = ctx.passThrough.find(p => (p.a === tid || p.b === tid) && !p.a.startsWith('TB3.'));
   return !!link && kindOf(link.a === tid ? link.b : link.a) === 'BS';
 }
-/** 這兩個端子可不可以相接（接地規則）：接地只接接地、控制只接控制；浮球引線兩邊都可以 */
+/** 這兩個端子可不可以相接（接地規則）：接地只接接地、控制只接控制；浮球引線、PT／CT 二次側兩邊都可以 */
 export const groundOk = (ctx: GroundCtx, a: string, b: string): boolean =>
-  isGroundTerm(ctx, a) === isGroundTerm(ctx, b) || isFloatLead(ctx, a) || isFloatLead(ctx, b);
+  isGroundTerm(ctx, a) === isGroundTerm(ctx, b) || isFloatLead(ctx, a) || isFloatLead(ctx, b) || isGroundable(ctx, a) || isGroundable(ctx, b);
 
 /**
  * 這條導線是不是考生要配的主電路線：dc＝直流煞車主電路（3.5mm² 藍）、ac＝變壓器電源側（3.5mm² 黑）；一般控制線回 null。
@@ -142,6 +187,22 @@ export const KIND_NOTE: Partial<Record<DeviceKind, string>> = {
   PH: '透過型光電開關：有電且光被遮住時 c-a 閉合。電源（兩組已並聯）、接點 c a b、配線板接地都引接到 TB5，請在 TB5 接線。通電測試點一下切換有人／沒人。',
   NFB2: '單相用 2P 無熔線開關：控制電源取自負載側 R、S。',
   TRN: '8 腳底座（上排 6 5 4 3、下排 7 8 1 2）：2-7 電源；8 共用、8-5 限時 b（計時到才打開）、8-6 限時 a（計時到才閉合）。腳位為常見排列的假設。',
+  PT: '比壓器 1φ 220/110V：一次側 220V（＋）／0V（−），二次側 110V（＋）／0V（−），同名端同極性。兩只接成 V-V：PT1 跨 R-S、PT2 跨 S-T；二次側 P2（PT1 的 0V＋PT2 的 110V）要接地。引線已配至 TB7。',
+  CT: '貫穿式比流器 50/5A：主線路由 K（電源側）穿到 L（負載側），貫穿匝數依銘牌。二次側 k、ℓ 與外殼接地已引接至 TB6；二次側不可開路，ℓ 側要接地。',
+  WH: '三相三線瓦時計（二元件）：P1 P2 P3 接電壓，1S→1L 接 R 相電流、3S→3L 接 T 相電流。電流或電壓極性接反、相序接錯，圓盤會逆轉或轉速不對。引線已配至 TB5。',
+  VARH: '三相三線乏時計：外部接法與瓦時計相同（電流回路與瓦時計串聯、電壓回路並聯）。相序接反時會逆轉。引線已配至 TB5。',
+  PFM: '平衡式功因計：電流取 R 相（1S→1L），電壓取 P2、P3。電流方向或電壓接反，指針會指到超前（LEAD）那一邊。引線已配至 TB12。',
+  VM: '伏特計：線圈 150V、刻度 0–300V，接在伏特計切換開關的 V1、V2。引線已配至 TB8。',
+  AM: '安培計：AC 0–5A、刻度 0–50A，接在安培計切換開關的 A1 與共同回線之間。引線已配至 TB12。',
+  VS: '伏特計切換開關：OFF／RS／ST／TR。通電測試點旋鈕換檔。考場的接點要自己用三用電表量，這裡直接標在引接端子台上。',
+  AS: '安培計切換開關（短路型）：OFF／R／S／T。沒選到的那一相直接短接到共同回線，比流器二次側不會開路。通電測試點旋鈕換檔。',
+  DFL: '栓型保險絲座，上下端子已由考場引接到端子台，請在端子台上接線。',
+  TB3P: '電源經 TB11、NFB 引到這裡（已配妥）；主線路 8mm² 黑線從下排接出去。PT 一次側的電源已另外引到 TB6 的 R S T。',
+  TBLD: '負載端子台：A B C 已引到模擬負載（10kVA），G 是負載外殼接地，本題要自己接到 G 端子板。',
+  TBM6: '6P 引接端子台，無編號：一排已由器具引接，另一排給考生。滑鼠停在端子上可看到它引接自哪個端子。',
+  TB20: '20P 引接端子台，無編號：一排已由器具引接，另一排給考生。',
+  TB10V: '10P 直立引接端子台，無編號：左欄已由器具引接，右欄朝線槽給考生。',
+  TB10D: '雙排端子台：靠門那顆為過門線（TB3 ↔ TB4 同號相通）。考場實際要自己做 U 形過門線並整線束線，這裡先幫你配好。',
   ATS: '自動切換開關：切換馬達 TM 得電就把機構轉到另一側；LSA 在常用側動作、LSB 在備用側動作（各 1c）。引線已配至 ATS 盤 TB2，再經導線管到控制箱 TB1，請在 TB1 接線。',
   TBL: '有編號的引接端子台：每格標著它引接自 ATS 盤的哪一條線（A1／C1 常用電源、A2／C2 備用電源、LSA／LSB 限制開關、TM 切換馬達、A／C 發電機起動回路）。',
 };
@@ -151,18 +212,20 @@ export const PHASE_COLOR: Record<'R' | 'S' | 'T', string> = { R: '#d62828', S: '
 /** 模擬器內部相別 A/B/C 對應 R/S/T */
 export const PHASE_NAME: Record<string, 'R' | 'S' | 'T'> = { A: 'R', B: 'S', C: 'T' };
 /** 帶電說明：三相標相別；P／N 為整流器直流 +／−、D 為計數器 +12V（模擬器的假想相） */
-export const phaseLabel = (ph: string): string => ph === 'P' ? '直流 24V（+）' : ph === 'N' ? '直流 0V（−）' : ph === 'D' ? '直流 +12V' : `${PHASE_NAME[ph] ?? ph} 相`;
+export const phaseLabel = (ph: string): string => ph === 'P' ? '直流 24V（+）' : ph === 'N' ? '直流 0V（−）' : ph === 'D' ? '直流 +12V' : ph === 'X' ? '儀表回路（二次側）' : `${PHASE_NAME[ph] ?? ph} 相`;
 export const ROLE_COLOR: Record<TerminalDef['role'], string> = {
   coil: '#e05a7a', a: '#3aa0ff', b: '#ff9f2e', common: '#b47cff', power: '#e05a7a',
   load: '#42c48a', fuse: '#c9b458', source: '#ff5c5c', tb: '#9aa5b1', main: '#6b7078', ground: '#2f9e44', mainw: '#3d7be0', dc: '#3d7be0',
+  pt: '#e0564a', ct: '#7c8aa5',
 };
 
 export const ROLE_NAME: Record<TerminalDef['role'], string> = {
   coil: '線圈', a: 'a 接點（常開）', b: 'b 接點（常閉）', common: '共用點', power: '電驛電源',
-  load: '負載', fuse: '保險絲', source: '電源', tb: '端子台', main: '主電路（已配妥）', ground: '接地（8mm² 綠線）', mainw: '主電路（由考生配線，3.5mm²）', dc: '直流輸出',
+  load: '負載', fuse: '保險絲', source: '電源', tb: '端子台', main: '主電路（已配妥）', ground: '接地（綠線）', mainw: '主電路（由考生配線）', dc: '直流輸出',
+  pt: '電壓回路（PT，2mm² 紅線）', ct: '電流回路（CT，2mm² 黑線）',
 };
 
-export interface PlaceOpts { label?: string; desc?: string; color?: string; display?: boolean; w?: number; h?: number; latch?: boolean; timerSec?: number; spec?: string; levelOn?: number; levelOff?: number; preset?: number; wireClass?: 'dc' | 'ac'; flip?: boolean }
+export interface PlaceOpts { label?: string; desc?: string; color?: string; display?: boolean; w?: number; h?: number; latch?: boolean; timerSec?: number; spec?: string; levelOn?: number; levelOff?: number; preset?: number; wireClass?: 'dc' | 'ac'; flip?: boolean; ratio?: number }
 
 /** 把器具庫中的器具放到圖紙上（座標 mm，左上角） */
 export function place(kind: DeviceKind, id: string, panel: PanelId, x: number, y: number, opts: PlaceOpts = {}): DeviceInstance {
